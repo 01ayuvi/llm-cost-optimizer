@@ -35,8 +35,10 @@ export interface Model {
   /**
    * Quality tier for each task type. A table instead of a single value,
    * because a model can be frontier at summarisation but only mid at code.
+   * A missing entry means "not rated yet": the engine never recommends a
+   * model for a task it has no rating for.
    */
-  tier: Record<TaskType, QualityTier>;
+  tier: Partial<Record<TaskType, QualityTier>>;
   inputPrice: number;
   outputPrice: number;
   /** Price to read a cached prefix. null = the provider offers no prompt caching. */

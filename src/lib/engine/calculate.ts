@@ -115,9 +115,12 @@ function cheapest(models: Model[], line: WorkloadLine): Model | undefined {
 function pickDowngrade(current: Model, line: WorkloadLine, catalog: Model[]): Model {
   const minRank = TIER_RANK[MIN_TIER[line.qualityRequirement]];
   const currentCost = listCost(current, line);
-  const candidates = catalog.filter(
-    (m) => TIER_RANK[m.tier[line.taskType]] >= minRank && listCost(m, line) < currentCost,
-  );
+  const candidates = catalog.filter((m) => {
+    const tier = m.tier[line.taskType];
+    // No rating for this task yet: we cannot defend recommending it, so skip it.
+    if (tier === undefined) return false;
+    return TIER_RANK[tier] >= minRank && listCost(m, line) < currentCost;
+  });
   return cheapest(candidates, line) ?? current;
 }
 
