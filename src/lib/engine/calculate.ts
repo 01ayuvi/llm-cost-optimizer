@@ -1,0 +1,200 @@
+// The cost engine. Pure, deterministic functions: no LLM, no network, no randomness.
+// The model catalog is passed in, so tests can use fixture prices.
+//
+// Levers are applied in a fixed order. Each one starts from the cost the
+// previous lever left behind, and its saving is (cost before) - (cost after).
+// Because the savings chain end to end, they always add up to
+// current cost - optimized cost, so nothing is counted twice.
+//
+//   a) downgrade  - switch to the cheapest model that meets the quality need.
+//                   First, because every later lever depends on which model runs.
+//   b) routing    - only when no downgrade happened: send a share of easy requests
+//                   to the provider's smallest model.
+//   c) caching    - priced with the CHOSEN model(s), never the old one.
+//   d) batch      - discount on the deferrable share of whatever cost is left.
+//   e) Meterline  - flat discount on the final cost, reported separately.
+
+import type {
+  LineResult,
+  Model,
+  QualityRequirement,
+  QualityTier,
+  WorkloadLine,
+} from "./types";
+
+/** Prices are quoted per 1 million tokens. */
+const TOKENS_PER_PRICE_UNIT = 1_000_000;
+
+/**
+ * Share of requests routed to a small model when routing applies.
+ * Assumption: in a typical production workload, roughly a third of requests are
+ * short, simple ones (greetings, yes/no checks, short lookups) that a small
+ * model answers as well as a large one. We pick 30% rather than a higher figure
+ * to stay conservative. It is a stated assumption, not a measured number.
+ */
+export const ROUTING_SHARE = 0.3;
+
+/**
+ * Share of requests whose repeated prefix is read from cache instead of written.
+ * Assumption: with steady traffic the cache stays warm, so roughly 9 in 10
+ * requests hit it. The rest pay the cache-write price.
+ */
+export const CACHE_HIT_RATE = 0.9;
+
+/** Meterline's committed-capacity discount: a flat 20% off list price, as the brief specifies. */
+export const METERLINE_DISCOUNT = 0.2;
+
+/** Higher number = better quality, so tiers can be compared with >=. */
+const TIER_RANK: Record<QualityTier, number> = { small: 1, mid: 2, frontier: 3 };
+
+/** The lowest tier each requirement accepts. */
+const MIN_TIER: Record<QualityRequirement, QualityTier> = {
+  must_stay_frontier: "frontier",
+  good_enough: "mid",
+  cheapest_that_works: "small",
+};
+
+/** Part of a line's traffic running on one model. Routing splits a line into two slices. */
+interface Slice {
+  model: Model;
+  requests: number;
+}
+
+interface CostOptions {
+  caching: boolean;
+  batch: boolean;
+}
+
+const NO_LEVERS: CostOptions = { caching: false, batch: false };
+
+function inputCostPerRequest(model: Model, line: WorkloadLine, caching: boolean): number {
+  const tokens = line.avgInputTokens;
+  if (!caching || model.cacheReadPrice === null) {
+    return tokens * model.inputPrice;
+  }
+  const prefix = tokens * line.repeatedPrefixShare;
+  const fresh = tokens - prefix;
+  const writePrice = model.cacheWritePrice ?? model.inputPrice;
+  return (
+    fresh * model.inputPrice +
+    prefix * CACHE_HIT_RATE * model.cacheReadPrice +
+    prefix * (1 - CACHE_HIT_RATE) * writePrice
+  );
+}
+
+function sliceMonthlyCost(slice: Slice, line: WorkloadLine, options: CostOptions): number {
+  const perRequest =
+    (inputCostPerRequest(slice.model, line, options.caching) +
+      line.avgOutputTokens * slice.model.outputPrice) /
+    TOKENS_PER_PRICE_UNIT;
+  const cost = perRequest * slice.requests;
+  if (!options.batch) return cost;
+  // Only the deferrable share gets the discount; the rest pays full price.
+  return cost * (1 - line.deferrableShare * slice.model.batchDiscount);
+}
+
+function monthlyCost(slices: Slice[], line: WorkloadLine, options: CostOptions): number {
+  return slices.reduce((sum, slice) => sum + sliceMonthlyCost(slice, line, options), 0);
+}
+
+/** What this line would cost on a model at list price (no caching, no batch). */
+function listCost(model: Model, line: WorkloadLine): number {
+  return monthlyCost([{ model, requests: line.requestsPerMonth }], line, NO_LEVERS);
+}
+
+/** Cheapest model for this line. Ties are broken by id, so the result never depends on catalog order. */
+function cheapest(models: Model[], line: WorkloadLine): Model | undefined {
+  return [...models].sort(
+    (a, b) => listCost(a, line) - listCost(b, line) || a.id.localeCompare(b.id),
+  )[0];
+}
+
+/** a) Downgrade: the cheapest model that meets the requirement for this task type. */
+// "Must stay frontier" only accepts frontier-tier models, so it can switch to a
+// cheaper frontier model but never drops to a lower tier.
+function pickDowngrade(current: Model, line: WorkloadLine, catalog: Model[]): Model {
+  const minRank = TIER_RANK[MIN_TIER[line.qualityRequirement]];
+  const currentCost = listCost(current, line);
+  const candidates = catalog.filter(
+    (m) => TIER_RANK[m.tier[line.taskType]] >= minRank && listCost(m, line) < currentCost,
+  );
+  return cheapest(candidates, line) ?? current;
+}
+
+/** b) Routing target: the cheapest model from the same provider, if it is cheaper than the chosen one. */
+function pickRoutingTarget(chosen: Model, line: WorkloadLine, catalog: Model[]): Model | null {
+  const smallest = cheapest(
+    catalog.filter((m) => m.provider === chosen.provider),
+    line,
+  );
+  if (!smallest || smallest.id === chosen.id) return null;
+  return listCost(smallest, line) < listCost(chosen, line) ? smallest : null;
+}
+
+function assertValidLine(line: WorkloadLine): void {
+  const counts = [line.requestsPerMonth, line.avgInputTokens, line.avgOutputTokens];
+  if (counts.some((n) => !Number.isFinite(n) || n < 0)) {
+    throw new RangeError("Requests and token counts must be non-negative numbers.");
+  }
+  for (const share of [line.repeatedPrefixShare, line.deferrableShare]) {
+    if (!Number.isFinite(share) || share < 0 || share > 1) {
+      throw new RangeError("Shares must be between 0 and 1.");
+    }
+  }
+}
+
+export function calculateLine(line: WorkloadLine, catalog: Model[]): LineResult {
+  assertValidLine(line);
+  const current = catalog.find((m) => m.id === line.modelId);
+  if (!current) throw new Error(`Unknown model: ${line.modelId}`);
+  const requests = line.requestsPerMonth;
+
+  // Starting point: today's model, list prices.
+  const currentCost = listCost(current, line);
+
+  // a) Downgrade
+  const chosen = pickDowngrade(current, line, catalog);
+  let slices: Slice[] = [{ model: chosen, requests }];
+  const afterDowngrade = monthlyCost(slices, line, NO_LEVERS);
+
+  // b) Routing, only if we did not already switch models
+  const routedTo = chosen.id === current.id ? pickRoutingTarget(chosen, line, catalog) : null;
+  if (routedTo) {
+    slices = [
+      { model: chosen, requests: requests * (1 - ROUTING_SHARE) },
+      { model: routedTo, requests: requests * ROUTING_SHARE },
+    ];
+  }
+  const afterRouting = monthlyCost(slices, line, NO_LEVERS);
+
+  // c) Caching, priced on the slices' own (chosen) models; kept only if it lowers cost
+  const withCaching = monthlyCost(slices, line, { caching: true, batch: false });
+  const useCaching = withCaching < afterRouting;
+  const afterCaching = useCaching ? withCaching : afterRouting;
+
+  // d) Batch on the deferrable share of what is left
+  const afterBatch = monthlyCost(slices, line, { caching: useCaching, batch: true });
+
+  // e) Meterline committed capacity, on top of the optimized cost
+  const meterlineSaving = afterBatch * METERLINE_DISCOUNT;
+
+  return {
+    currentModelId: current.id,
+    recommendedModelId: chosen.id,
+    routedModelId: routedTo?.id ?? null,
+    currentMonthlyCost: currentCost,
+    optimizedMonthlyCost: afterBatch,
+    savings: {
+      downgrade: currentCost - afterDowngrade,
+      routing: afterDowngrade - afterRouting,
+      caching: afterRouting - afterCaching,
+      batch: afterCaching - afterBatch,
+    },
+    totalSavings: currentCost - afterBatch,
+    meterline: {
+      discountRate: METERLINE_DISCOUNT,
+      saving: meterlineSaving,
+      costAfterDiscount: afterBatch - meterlineSaving,
+    },
+  };
+}
