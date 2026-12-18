@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import { calculateLine, METERLINE_DISCOUNT } from "./calculate";
+import type { Model, QualityTier, TaskType, WorkloadLine } from "./types";
+
+// ---------------------------------------------------------------------------
+// FIXTURE prices: made up for testing, NOT real provider prices.
+// All prices are $ per 1M tokens. Hand-worked expected values are in comments.
+// ---------------------------------------------------------------------------
+
+/** Same tier for every task type, with optional per-task overrides. */
+function tiers(tier: QualityTier, overrides: Partial<Record<TaskType, QualityTier>> = {}) {
+  return {
+    chat: tier,
+    classification: tier,
+    summarisation: tier,
+    code: tier,
+    rag: tier,
+    agentic: tier,
+    ...overrides,
+  };
+}
+
+const alphaLarge: Model = {
+  id: "alpha-large", provider: "openai", tier: tiers("frontier"),
+  inputPrice: 10, outputPrice: 30, cacheReadPrice: 1, cacheWritePrice: null, batchDiscount: 0.5,
+};
+const alphaSmall: Model = {
+  id: "alpha-small", provider: "openai", tier: tiers("small"),
+  inputPrice: 0.5, outputPrice: 1.5, cacheReadPrice: 0.05, cacheWritePrice: null, batchDiscount: 0.5,
+};
+const betaLarge: Model = {
+  id: "beta-large", provider: "anthropic", tier: tiers("frontier"),
+  inputPrice: 5, outputPrice: 15, cacheReadPrice: 0.5, cacheWritePrice: 6.25, batchDiscount: 0.5,
+};
+const betaMid: Model = {
+  id: "beta-mid", provider: "anthropic", tier: tiers("mid"),
+  inputPrice: 2, outputPrice: 6, cacheReadPrice: 0.2, cacheWritePrice: 2.5, batchDiscount: 0.5,
+};
+// Mid at most tasks but only small at code; no prompt caching.
+const gammaMid: Model = {
+  id: "gamma-mid", provider: "google", tier: tiers("mid", { code: "small" }),
+  inputPrice: 1, outputPrice: 4, cacheReadPrice: null, cacheWritePrice: null, batchDiscount: 0.5,
+};
+
+const catalog = [alphaLarge, alphaSmall, betaLarge, betaMid, gammaMid];
+
+// List cost of the base line (1,000 requests x 2,000 in / 500 out tokens) on each model:
+//   alpha-large (2000*10 + 500*30)  / 1e6 * 1000 = 35
+//   beta-large  (2000*5  + 500*15)  / 1e6 * 1000 = 17.5
+//   beta-mid    (2000*2  + 500*6)   / 1e6 * 1000 = 7
+//   gamma-mid   (2000*1  + 500*4)   / 1e6 * 1000 = 4
+//   alpha-small (2000*.5 + 500*1.5) / 1e6 * 1000 = 1.75
+function line(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
+  return {
+    modelId: "alpha-large",
+    requestsPerMonth: 1000,
+    avgInputTokens: 2000,
+    avgOutputTokens: 500,
+    taskType: "chat",
+    qualityRequirement: "good_enough",
+    repeatedPrefixShare: 0,
+    deferrableShare: 0,
+    ...overrides,
+  };
+}
+
+describe("calculateLine", () => {
+  it("computes the current monthly cost from list prices", () => {
+    const result = calculateLine(line(), catalog);
+    expect(result.currentMonthlyCost).toBeCloseTo(35, 10);
+  });
+
+  it("downgrades to the cheapest model that meets the quality tier for the task", () => {
+    // Chat, good enough: alpha-small is cheapest overall but only "small",
+    // so the cheapest mid-or-better model wins: gamma-mid at $4.
+    const chat = calculateLine(line(), catalog);
+    expect(chat.recommendedModelId).toBe("gamma-mid");
+    expect(chat.savings.downgrade).toBeCloseTo(35 - 4, 10);
+
+    // Code: gamma-mid is only "small" at code, so beta-mid ($7) wins instead.
+    const code = calculateLine(line({ taskType: "code" }), catalog);
+    expect(code.recommendedModelId).toBe("beta-mid");
+  });
+
+  it('never drops below frontier when the user must stay frontier', () => {
+    // A cheaper frontier model (beta-large) is allowed; mid and small ones are not.
+    const result = calculateLine(line({ qualityRequirement: "must_stay_frontier" }), catalog);
+    expect(result.recommendedModelId).toBe("beta-large");
+
+    // Already on the cheapest frontier model: no model switch at all.
+    const onCheapest = calculateLine(
+      line({ modelId: "beta-large", qualityRequirement: "must_stay_frontier" }),
+      catalog,
+    );
+    expect(onCheapest.recommendedModelId).toBe("beta-large");
+    expect(onCheapest.savings.downgrade).toBe(0);
+  });
+
+  it("prices caching with the new model, not the old one", () => {
+    // Code + good enough -> moves from alpha-large to beta-mid. Prefix = 1,000 tokens.
+    // beta-mid saving per request: 1000*2 - (1000*0.9*0.2 + 1000*0.1*2.5) = 1570
+    //   -> 1570 / 1e6 * 1000 requests = $1.57
+    // Wrongly using alpha-large prices would give 1000*10 - (900*1 + 100*10) = 8100 -> $8.10
+    const result = calculateLine(line({ taskType: "code", repeatedPrefixShare: 0.5 }), catalog);
+    expect(result.recommendedModelId).toBe("beta-mid");
+    expect(result.savings.caching).toBeCloseTo(1.57, 10);
+  });
+
+  it("applies the batch discount only to the deferrable share", () => {
+    // gamma-mid is already the cheapest mid model and the only Google model,
+    // so only batch applies: $4 * 25% deferrable * 50% off = $0.50 (not $2.00).
+    const result = calculateLine(
+      line({ modelId: "gamma-mid", deferrableShare: 0.25 }),
+      catalog,
+    );
+    expect(result.savings.batch).toBeCloseTo(0.5, 10);
+    expect(result.optimizedMonthlyCost).toBeCloseTo(3.5, 10);
+  });
+
+  it("adds lever savings up to exactly current minus optimized (no double counting)", () => {
+    // beta-large, frontier, chat: no switch -> routing 30% to beta-mid, then caching, then batch.
+    //   routing:  17.5 -> 0.7*17.5 + 0.3*7 = 14.35                              saving 3.15
+    //   caching:  beta-large 700 req x (5000+450+625 + 7500)/1e6 = 9.5025
+    //             beta-mid   300 req x (2000+180+250 + 3000)/1e6 = 1.629
+    //             total 11.1315                                                 saving 3.2185
+    //   batch:    11.1315 * (1 - 0.5*0.5) = 8.348625                            saving 2.782875
+    const allLevers = calculateLine(
+      line({
+        modelId: "beta-large",
+        qualityRequirement: "must_stay_frontier",
+        repeatedPrefixShare: 0.5,
+        deferrableShare: 0.5,
+      }),
+      catalog,
+    );
+    expect(allLevers.routedModelId).toBe("beta-mid");
+    expect(allLevers.savings.routing).toBeCloseTo(3.15, 10);
+    expect(allLevers.savings.caching).toBeCloseTo(3.2185, 10);
+    expect(allLevers.savings.batch).toBeCloseTo(2.782875, 10);
+    expect(allLevers.optimizedMonthlyCost).toBeCloseTo(8.348625, 10);
+
+    // The identity must also hold for a line that downgrades instead of routing.
+    const downgraded = calculateLine(
+      line({ taskType: "code", repeatedPrefixShare: 0.5, deferrableShare: 0.5 }),
+      catalog,
+    );
+
+    for (const result of [allLevers, downgraded]) {
+      const { downgrade, routing, caching, batch } = result.savings;
+      const sum = downgrade + routing + caching + batch;
+      expect(sum).toBeCloseTo(result.currentMonthlyCost - result.optimizedMonthlyCost, 10);
+      expect(result.totalSavings).toBeCloseTo(sum, 10);
+      // Meterline is reported separately and is not part of the lever savings.
+      expect(result.meterline.saving).toBeCloseTo(
+        result.optimizedMonthlyCost * METERLINE_DISCOUNT,
+        10,
+      );
+    }
+  });
+
+  it("returns zero savings, never negative, for an already-cheap setup", () => {
+    const cheap = calculateLine(
+      line({ modelId: "alpha-small", qualityRequirement: "cheapest_that_works" }),
+      catalog,
+    );
+    expect(cheap.savings).toEqual({ downgrade: 0, routing: 0, caching: 0, batch: 0 });
+    expect(cheap.totalSavings).toBe(0);
+
+    // Caching that would cost MORE (huge write price) is skipped, not reported as negative.
+    const costlyCache: Model = {
+      id: "delta-small", provider: "mistral", tier: tiers("small"),
+      inputPrice: 1, outputPrice: 1, cacheReadPrice: 0.5, cacheWritePrice: 100, batchDiscount: 0,
+    };
+    const skipped = calculateLine(
+      line({ modelId: "delta-small", repeatedPrefixShare: 0.5 }),
+      [costlyCache],
+    );
+    expect(skipped.savings.caching).toBe(0);
+    for (const saving of Object.values(skipped.savings)) {
+      expect(saving).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("rejects shares outside 0-1 and unknown models", () => {
+    expect(() => calculateLine(line({ deferrableShare: 1.5 }), catalog)).toThrow(RangeError);
+    expect(() => calculateLine(line({ modelId: "nope" }), catalog)).toThrow("Unknown model");
+  });
+});
