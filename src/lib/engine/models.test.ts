@@ -2,7 +2,17 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { calculateLine } from "./calculate";
 import { MODELS } from "./models";
-import type { TokenPrices } from "./types";
+import type { QualityRequirement, TaskType, TokenPrices } from "./types";
+
+const TASKS: Record<TaskType, string> = {
+  chat: "Chat",
+  classification: "Classification / extraction",
+  summarisation: "Summarisation",
+  code: "Code generation",
+  rag: "RAG / Q&A",
+  agentic: "Agentic / multi-step",
+};
+const TASK_TYPES = Object.keys(TASKS) as TaskType[];
 
 describe("MODELS", () => {
   it("matches the prices written in PRICING_SOURCES.md", () => {
@@ -57,5 +67,61 @@ describe("calculateLine with unrated models", () => {
     );
     expect(result.recommendedModelId).toBe("gpt-6.3-astra");
     expect(result.savings.downgrade).toBe(0);
+  });
+});
+
+describe("quality tiers", () => {
+  it("match the tables in MODEL_TIERS.md", () => {
+    const sections = readFileSync("MODEL_TIERS.md", "utf8").replaceAll("\r\n", "\n").split("\n## ");
+
+    for (const task of TASK_TYPES) {
+      const section = sections.find((s) => s.startsWith(`${TASKS[task]}\n`));
+      // Table rows look like: | model | tier | evidence | source |
+      const rows = (section ?? "").split("\n").filter((l) => l.startsWith("| "));
+      const documented = rows.slice(1).map((row) => {
+        const [, model, tier] = row.split("|").map((cell) => cell.trim());
+        return [model, tier.replace(" ", "_")];
+      });
+      const inCode = MODELS.filter((m) => !m.legacy).map((m) => [m.id, m.tier[task]]);
+      expect(documented.sort(), task).toEqual(inCode.sort());
+    }
+  });
+
+  it("never lets a line recommend a model below its quality requirement", () => {
+    const allowed: Record<Exclude<QualityRequirement, "cheapest_that_works">, string[]> = {
+      good_enough: ["good_enough", "frontier"],
+      must_stay_frontier: ["frontier"],
+    };
+    let switches = 0;
+
+    // Try every current model on every task with the real catalog.
+    for (const current of MODELS) {
+      for (const taskType of TASK_TYPES) {
+        for (const requirement of ["good_enough", "must_stay_frontier"] as const) {
+          const { recommendedModelId } = calculateLine(
+            {
+              modelId: current.id,
+              requestsPerMonth: 1000,
+              avgInputTokens: 2000,
+              avgOutputTokens: 500,
+              taskType,
+              qualityRequirement: requirement,
+              repeatedPrefixShare: 0,
+              deferrableShare: 0,
+            },
+            MODELS,
+          );
+          if (recommendedModelId === current.id) continue; // no switch suggested
+          switches += 1;
+          const recommended = MODELS.find((m) => m.id === recommendedModelId);
+          expect(
+            allowed[requirement],
+            `${current.id} -> ${recommendedModelId} for ${taskType}`,
+          ).toContain(recommended?.tier[taskType]);
+        }
+      }
+    }
+    // Guard against passing only because nothing was ever recommended.
+    expect(switches).toBeGreaterThan(0);
   });
 });

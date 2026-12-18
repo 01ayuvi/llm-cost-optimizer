@@ -8,6 +8,9 @@
 //
 // Batch and caching usually stack: the batch rate also halves the cached-input
 // price. Models where it does not have an explicit batchCacheReadPrice.
+//
+// Quality tiers come from MODEL_TIERS.md, which has the source for each one: change
+// both together. Legacy models have none, because they are never recommended.
 
 import type { Model } from "./types";
 
@@ -16,7 +19,14 @@ export const MODELS: Model[] = [
   {
     id: "gpt-6.3-astra", // flagship
     provider: "openai",
-    tier: {}, // all tiers stay empty until MODEL_TIERS.md has benchmark sources
+    tier: {
+      chat: "frontier",
+      classification: "frontier",
+      summarisation: "frontier",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "frontier",
+    },
     inputPrice: 8,
     outputPrice: 40,
     cacheReadPrice: 0.4,
@@ -33,7 +43,14 @@ export const MODELS: Model[] = [
   {
     id: "gpt-6.2-sol", // mid
     provider: "openai",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "good_enough",
+    },
     inputPrice: 2,
     outputPrice: 10,
     cacheReadPrice: 0.1,
@@ -50,7 +67,14 @@ export const MODELS: Model[] = [
   {
     id: "gpt-6-luna", // smallest
     provider: "openai",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "budget",
+      rag: "good_enough",
+      agentic: "budget",
+    },
     inputPrice: 0.1,
     outputPrice: 0.5,
     cacheReadPrice: 0.01,
@@ -69,7 +93,14 @@ export const MODELS: Model[] = [
   {
     id: "claude-fable-5-2", // flagship
     provider: "anthropic",
-    tier: {},
+    tier: {
+      chat: "frontier",
+      classification: "frontier",
+      summarisation: "frontier",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "frontier",
+    },
     inputPrice: 8,
     outputPrice: 40,
     cacheReadPrice: 0.2,
@@ -79,7 +110,14 @@ export const MODELS: Model[] = [
   {
     id: "claude-sonnet-5-5", // mid
     provider: "anthropic",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "frontier",
+      summarisation: "frontier",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "good_enough",
+    },
     inputPrice: 2,
     outputPrice: 10,
     cacheReadPrice: 0.1,
@@ -89,7 +127,14 @@ export const MODELS: Model[] = [
   {
     id: "claude-haiku-5-5", // smallest
     provider: "anthropic",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "budget",
+      rag: "good_enough",
+      agentic: "budget",
+    },
     inputPrice: 0.1,
     outputPrice: 0.5,
     cacheReadPrice: 0.01,
@@ -109,7 +154,14 @@ export const MODELS: Model[] = [
   {
     id: "gemini-4-carbon", // flagship
     provider: "google",
-    tier: {},
+    tier: {
+      chat: "frontier",
+      classification: "frontier",
+      summarisation: "frontier",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "frontier",
+    },
     inputPrice: 4,
     outputPrice: 20,
     cacheReadPrice: 0.2,
@@ -119,7 +171,14 @@ export const MODELS: Model[] = [
   {
     id: "gemini-helium", // mid
     provider: "google",
-    tier: {},
+    tier: {
+      chat: "frontier",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "frontier",
+    },
     inputPrice: 1.5,
     outputPrice: 7.5,
     cacheReadPrice: 0.075,
@@ -129,7 +188,14 @@ export const MODELS: Model[] = [
   {
     id: "gemini-3.5-flash-lite", // smallest
     provider: "google",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "budget",
+      rag: "budget",
+      agentic: "budget",
+    },
     inputPrice: 0.3,
     outputPrice: 2.5,
     cacheReadPrice: 0.03,
@@ -141,7 +207,14 @@ export const MODELS: Model[] = [
   {
     id: "mistral-large-4-0", // flagship
     provider: "mistral",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "budget",
+      rag: "good_enough",
+      agentic: "budget",
+    },
     inputPrice: 0.7,
     outputPrice: 2.1,
     cacheReadPrice: 0.07,
@@ -151,7 +224,14 @@ export const MODELS: Model[] = [
   {
     id: "mistral-small-4-0-26-03", // mid
     provider: "mistral",
-    tier: {},
+    tier: {
+      chat: "budget",
+      classification: "budget",
+      summarisation: "budget",
+      code: "budget",
+      rag: "budget",
+      agentic: "budget",
+    },
     inputPrice: 0.15,
     outputPrice: 0.6,
     cacheReadPrice: null,
@@ -161,7 +241,14 @@ export const MODELS: Model[] = [
   {
     id: "ministral-3-3b-25-12", // smallest
     provider: "mistral",
-    tier: {},
+    tier: {
+      chat: "budget",
+      classification: "budget",
+      summarisation: "budget",
+      code: "budget",
+      rag: "budget",
+      agentic: "budget",
+    },
     inputPrice: 0.1,
     outputPrice: 0.1,
     cacheReadPrice: null,
@@ -175,7 +262,14 @@ export const MODELS: Model[] = [
   {
     id: "deepseek-v4-pro", // flagship
     provider: "deepseek",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "budget",
+      rag: "good_enough",
+      agentic: "budget",
+    },
     inputPrice: 1.32,
     outputPrice: 3.96,
     cacheReadPrice: 0.044,
@@ -185,7 +279,14 @@ export const MODELS: Model[] = [
   {
     id: "deepseek-flash", // smallest
     provider: "deepseek",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "good_enough",
+      rag: "good_enough",
+      agentic: "good_enough",
+    },
     inputPrice: 0.3,
     outputPrice: 1.2,
     cacheReadPrice: 0.006,
@@ -199,7 +300,14 @@ export const MODELS: Model[] = [
   {
     id: "moonshotai/Kimi-K3.1-Pro", // flagship
     provider: "together",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "frontier",
+      summarisation: "frontier",
+      code: "good_enough",
+      rag: "frontier",
+      agentic: "frontier",
+    },
     inputPrice: 2,
     outputPrice: 10,
     cacheReadPrice: 0.2,
@@ -209,7 +317,14 @@ export const MODELS: Model[] = [
   {
     id: "deepseek-ai/DeepSeek-V4.1-Flash-1017", // mid
     provider: "together",
-    tier: {},
+    tier: {
+      chat: "good_enough",
+      classification: "good_enough",
+      summarisation: "good_enough",
+      code: "budget",
+      rag: "good_enough",
+      agentic: "budget",
+    },
     inputPrice: 0.3,
     outputPrice: 1.2,
     cacheReadPrice: 0.006,
@@ -219,7 +334,14 @@ export const MODELS: Model[] = [
   {
     id: "Qwen/Qwen3.5-9B", // smallest
     provider: "together",
-    tier: {},
+    tier: {
+      chat: "budget",
+      classification: "good_enough",
+      summarisation: "budget",
+      code: "budget",
+      rag: "budget",
+      agentic: "budget",
+    },
     inputPrice: 0.17,
     outputPrice: 0.25,
     cacheReadPrice: null,
@@ -327,7 +449,14 @@ export const MODELS: Model[] = [
   {
     id: "claude-opus-5-5", // current generation, so it can also be recommended
     provider: "anthropic",
-    tier: {},
+    tier: {
+      chat: "frontier",
+      classification: "frontier",
+      summarisation: "frontier",
+      code: "frontier",
+      rag: "frontier",
+      agentic: "good_enough",
+    },
     inputPrice: 4,
     outputPrice: 20,
     cacheReadPrice: 0.2,

@@ -20,8 +20,11 @@ export type TaskType =
   | "rag"
   | "agentic";
 
-/** How good a model is at one task type. Placements are justified in MODEL_TIERS.md. */
-export type QualityTier = "frontier" | "mid" | "small";
+/**
+ * How good a model is at one task type. Each tier matches the quality
+ * requirement it satisfies. Placements are justified in MODEL_TIERS.md.
+ */
+export type QualityTier = "frontier" | "good_enough" | "budget";
 
 /** What the user tells us they need for a workload line. */
 export type QualityRequirement =

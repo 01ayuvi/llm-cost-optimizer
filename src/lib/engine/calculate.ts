@@ -46,13 +46,13 @@ export const CACHE_HIT_RATE = 0.9;
 export const METERLINE_DISCOUNT = 0.2;
 
 /** Higher number = better quality, so tiers can be compared with >=. */
-const TIER_RANK: Record<QualityTier, number> = { small: 1, mid: 2, frontier: 3 };
+const TIER_RANK: Record<QualityTier, number> = { budget: 1, good_enough: 2, frontier: 3 };
 
 /** The lowest tier each requirement accepts. */
 const MIN_TIER: Record<QualityRequirement, QualityTier> = {
   must_stay_frontier: "frontier",
-  good_enough: "mid",
-  cheapest_that_works: "small",
+  good_enough: "good_enough",
+  cheapest_that_works: "budget",
 };
 
 /** Part of a line's traffic running on one model. Routing splits a line into two slices. */

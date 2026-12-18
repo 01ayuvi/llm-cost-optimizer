@@ -25,7 +25,7 @@ const alphaLarge: Model = {
   inputPrice: 10, outputPrice: 30, cacheReadPrice: 1, cacheWritePrice: null, batchDiscount: 0.5,
 };
 const alphaSmall: Model = {
-  id: "alpha-small", provider: "openai", tier: tiers("small"),
+  id: "alpha-small", provider: "openai", tier: tiers("budget"),
   inputPrice: 0.5, outputPrice: 1.5, cacheReadPrice: 0.05, cacheWritePrice: null, batchDiscount: 0.5,
 };
 const betaLarge: Model = {
@@ -33,12 +33,12 @@ const betaLarge: Model = {
   inputPrice: 5, outputPrice: 15, cacheReadPrice: 0.5, cacheWritePrice: 6.25, batchDiscount: 0.5,
 };
 const betaMid: Model = {
-  id: "beta-mid", provider: "anthropic", tier: tiers("mid"),
+  id: "beta-mid", provider: "anthropic", tier: tiers("good_enough"),
   inputPrice: 2, outputPrice: 6, cacheReadPrice: 0.2, cacheWritePrice: 2.5, batchDiscount: 0.5,
 };
-// Mid at most tasks but only small at code; no prompt caching.
+// Good enough at most tasks but only budget at code; no prompt caching.
 const gammaMid: Model = {
-  id: "gamma-mid", provider: "google", tier: tiers("mid", { code: "small" }),
+  id: "gamma-mid", provider: "google", tier: tiers("good_enough", { code: "budget" }),
   inputPrice: 1, outputPrice: 4, cacheReadPrice: null, cacheWritePrice: null, batchDiscount: 0.5,
 };
 
@@ -71,19 +71,19 @@ describe("calculateLine", () => {
   });
 
   it("downgrades to the cheapest model that meets the quality tier for the task", () => {
-    // Chat, good enough: alpha-small is cheapest overall but only "small",
-    // so the cheapest mid-or-better model wins: gamma-mid at $4.
+    // Chat, good enough: alpha-small is cheapest overall but only "budget",
+    // so the cheapest good-enough-or-better model wins: gamma-mid at $4.
     const chat = calculateLine(line(), catalog);
     expect(chat.recommendedModelId).toBe("gamma-mid");
     expect(chat.savings.downgrade).toBeCloseTo(35 - 4, 10);
 
-    // Code: gamma-mid is only "small" at code, so beta-mid ($7) wins instead.
+    // Code: gamma-mid is only "budget" at code, so beta-mid ($7) wins instead.
     const code = calculateLine(line({ taskType: "code" }), catalog);
     expect(code.recommendedModelId).toBe("beta-mid");
   });
 
   it('never drops below frontier when the user must stay frontier', () => {
-    // A cheaper frontier model (beta-large) is allowed; mid and small ones are not.
+    // A cheaper frontier model (beta-large) is allowed; lower tiers are not.
     const result = calculateLine(line({ qualityRequirement: "must_stay_frontier" }), catalog);
     expect(result.recommendedModelId).toBe("beta-large");
 
@@ -107,7 +107,7 @@ describe("calculateLine", () => {
   });
 
   it("applies the batch discount only to the deferrable share", () => {
-    // gamma-mid is already the cheapest mid model and the only Google model,
+    // gamma-mid is already the cheapest good-enough model and the only Google model,
     // so only batch applies: $4 * 25% deferrable * 50% off = $0.50 (not $2.00).
     const result = calculateLine(
       line({ modelId: "gamma-mid", deferrableShare: 0.25 }),
@@ -168,7 +168,7 @@ describe("calculateLine", () => {
 
     // Caching that would cost MORE (huge write price) is skipped, not reported as negative.
     const costlyCache: Model = {
-      id: "delta-small", provider: "mistral", tier: tiers("small"),
+      id: "delta-small", provider: "mistral", tier: tiers("budget"),
       inputPrice: 1, outputPrice: 1, cacheReadPrice: 0.5, cacheWritePrice: 100, batchDiscount: 0,
     };
     const skipped = calculateLine(
@@ -184,7 +184,7 @@ describe("calculateLine", () => {
   it("uses long-context prices only when the input is over the threshold", () => {
     // Above 100K input tokens every price on this model is 5x higher.
     const tiered: Model = {
-      id: "epsilon-small", provider: "anthropic", tier: tiers("small"),
+      id: "epsilon-small", provider: "anthropic", tier: tiers("budget"),
       inputPrice: 1, outputPrice: 2, cacheReadPrice: 0.1, cacheWritePrice: null, batchDiscount: 0,
       longContext: {
         aboveInputTokens: 100_000,
@@ -208,7 +208,7 @@ describe("calculateLine", () => {
 
   it("does not stack batch and caching when the model has no cached batch price", () => {
     const noStack: Model = {
-      id: "zeta-small", provider: "mistral", tier: tiers("small"),
+      id: "zeta-small", provider: "mistral", tier: tiers("budget"),
       inputPrice: 10, outputPrice: 10, cacheReadPrice: 1, cacheWritePrice: null,
       batchCacheReadPrice: null, batchDiscount: 0.5,
     };
