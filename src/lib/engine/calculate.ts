@@ -92,16 +92,48 @@ function inputCostPerRequest(prices: TokenPrices, line: WorkloadLine, caching: b
   );
 }
 
+/** Cost of one normal (non-batch) request in dollars. */
+function costPerRequest(prices: TokenPrices, line: WorkloadLine, caching: boolean): number {
+  return (
+    (inputCostPerRequest(prices, line, caching) + line.avgOutputTokens * prices.outputPrice) /
+    TOKENS_PER_PRICE_UNIT
+  );
+}
+
+/** Cost of one request sent through the batch API. */
+function batchCostPerRequest(model: Model, line: WorkloadLine, caching: boolean): number {
+  const prices = pricesFor(model, line);
+  const keep = 1 - model.batchDiscount;
+  const uncached = keep * costPerRequest(prices, line, false);
+  if (!caching || prices.cacheReadPrice === null) return uncached;
+
+  // Most providers discount cached tokens in batch too, so the discounts stack.
+  if (prices.batchCacheReadPrice === undefined) return keep * costPerRequest(prices, line, true);
+  // No cached price in batch: batched requests pay the normal batch input price.
+  if (prices.batchCacheReadPrice === null) return uncached;
+  // Cache reads have their own batch price; everything else gets the discount.
+  return costPerRequest(
+    {
+      inputPrice: keep * prices.inputPrice,
+      outputPrice: keep * prices.outputPrice,
+      cacheReadPrice: prices.batchCacheReadPrice,
+      cacheWritePrice: keep * (prices.cacheWritePrice ?? prices.inputPrice),
+    },
+    line,
+    true,
+  );
+}
+
 function sliceMonthlyCost(slice: Slice, line: WorkloadLine, options: CostOptions): number {
-  const prices = pricesFor(slice.model, line);
-  const perRequest =
-    (inputCostPerRequest(prices, line, options.caching) +
-      line.avgOutputTokens * prices.outputPrice) /
-    TOKENS_PER_PRICE_UNIT;
-  const cost = perRequest * slice.requests;
-  if (!options.batch) return cost;
-  // Only the deferrable share gets the discount; the rest pays full price.
-  return cost * (1 - line.deferrableShare * slice.model.batchDiscount);
+  const normal = costPerRequest(pricesFor(slice.model, line), line, options.caching);
+  if (!options.batch || slice.model.batchDiscount === 0) return normal * slice.requests;
+
+  // Only the deferrable share can go through batch, and only if that is cheaper:
+  // when the discounts do not stack, a cached normal request can beat batch.
+  const deferred = Math.min(normal, batchCostPerRequest(slice.model, line, options.caching));
+  return (
+    slice.requests * ((1 - line.deferrableShare) * normal + line.deferrableShare * deferred)
+  );
 }
 
 function monthlyCost(slices: Slice[], line: WorkloadLine, options: CostOptions): number {
@@ -127,6 +159,7 @@ function pickDowngrade(current: Model, line: WorkloadLine, catalog: Model[]): Mo
   const minRank = TIER_RANK[MIN_TIER[line.qualityRequirement]];
   const currentCost = listCost(current, line);
   const candidates = catalog.filter((m) => {
+    if (m.legacy) return false;
     const tier = m.tier[line.taskType];
     // No rating for this task yet: we cannot defend recommending it, so skip it.
     if (tier === undefined) return false;
@@ -135,10 +168,10 @@ function pickDowngrade(current: Model, line: WorkloadLine, catalog: Model[]): Mo
   return cheapest(candidates, line) ?? current;
 }
 
-/** b) Routing target: the cheapest model from the same provider, if it is cheaper than the chosen one. */
+/** b) Routing target: the cheapest non-legacy model from the same provider, if it is cheaper than the chosen one. */
 function pickRoutingTarget(chosen: Model, line: WorkloadLine, catalog: Model[]): Model | null {
   const smallest = cheapest(
-    catalog.filter((m) => m.provider === chosen.provider),
+    catalog.filter((m) => m.provider === chosen.provider && !m.legacy),
     line,
   );
   if (!smallest || smallest.id === chosen.id) return null;

@@ -37,6 +37,12 @@ export interface TokenPrices {
   cacheReadPrice: number | null;
   /** Price to write the prefix into the cache. null = same as inputPrice (no write premium). */
   cacheWritePrice: number | null;
+  /**
+   * Price to read a cached prefix inside a BATCH request. Leave it out when the
+   * batch discount applies to cached tokens too (the usual case). null = no
+   * cached price in batch, so caching and batch do not stack.
+   */
+  batchCacheReadPrice?: number | null;
 }
 
 /**
@@ -59,6 +65,11 @@ export interface Model extends TokenPrices {
    * model for a task it has no rating for.
    */
   tier: Partial<Record<TaskType, QualityTier>>;
+  /**
+   * Older model: users can pick it as their current model, but the engine never
+   * recommends switching or routing to it.
+   */
+  legacy?: boolean;
   /** Set only when the provider charges more for long prompts. */
   longContext?: LongContextPrices;
   /** Fraction taken off for batch (wait up to 24h) requests: 0.5 means 50% off. 0 = no batch API. */

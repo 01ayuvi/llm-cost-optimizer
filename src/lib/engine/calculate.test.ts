@@ -206,6 +206,55 @@ describe("calculateLine", () => {
     expect(run(200_000, 0.5).savings.caching).toBeCloseTo(405, 8);
   });
 
+  it("does not stack batch and caching when the model has no cached batch price", () => {
+    const noStack: Model = {
+      id: "zeta-small", provider: "mistral", tier: tiers("small"),
+      inputPrice: 10, outputPrice: 10, cacheReadPrice: 1, cacheWritePrice: null,
+      batchCacheReadPrice: null, batchDiscount: 0.5,
+    };
+    const run = (model: Model, repeatedPrefixShare: number, avgOutputTokens: number) =>
+      calculateLine(
+        line({ modelId: "zeta-small", avgOutputTokens, repeatedPrefixShare, deferrableShare: 1 }),
+        [model],
+      );
+
+    // Half the 2,000 input tokens repeat, 500 output:
+    //   cached, normal: (1000*10 + 900*1 + 100*10 + 500*10) / 1e6 * 1000 = 16.9
+    //   batch, no cache: (2000*10 + 500*10) * 0.5 / 1e6 * 1000 = 12.5 -> batch wins
+    const batched = run(noStack, 0.5, 500);
+    expect(batched.optimizedMonthlyCost).toBeCloseTo(12.5, 10);
+    expect(batched.savings.batch).toBeCloseTo(4.4, 10);
+
+    // All input repeats, no output: cached 3.8 beats batch 10, so batch is skipped.
+    const cached = run(noStack, 1, 0);
+    expect(cached.optimizedMonthlyCost).toBeCloseTo(3.8, 10);
+    expect(cached.savings.batch).toBe(0);
+
+    // Batch cache reads at the full $1: (1000*5 + 900*1 + 100*5 + 500*5) / 1e6 * 1000 = 8.9
+    const partial = run({ ...noStack, batchCacheReadPrice: 1 }, 0.5, 500);
+    expect(partial.optimizedMonthlyCost).toBeCloseTo(8.9, 10);
+  });
+
+  it("never switches or routes to a legacy model", () => {
+    const oldAndCheap: Model = {
+      ...alphaSmall, id: "alpha-old", tier: tiers("frontier"), legacy: true,
+      inputPrice: 0.01, outputPrice: 0.01,
+    };
+    const withLegacy = [...catalog, oldAndCheap];
+    expect(calculateLine(line(), withLegacy).recommendedModelId).toBe("gamma-mid");
+
+    // Only OpenAI models: alpha-large is the cheapest frontier one, so routing applies.
+    const routed = calculateLine(
+      line({ qualityRequirement: "must_stay_frontier" }),
+      [alphaLarge, alphaSmall, oldAndCheap],
+    );
+    expect(routed.routedModelId).toBe("alpha-small");
+
+    // A legacy model still works as the user's current model.
+    const current = calculateLine(line({ modelId: "alpha-old" }), withLegacy);
+    expect(current.currentModelId).toBe("alpha-old");
+  });
+
   it("rejects shares outside 0-1 and unknown models", () => {
     expect(() => calculateLine(line({ deferrableShare: 1.5 }), catalog)).toThrow(RangeError);
     expect(() => calculateLine(line({ modelId: "nope" }), catalog)).toThrow("Unknown model");
