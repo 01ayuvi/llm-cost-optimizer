@@ -12,7 +12,7 @@
 import type { Model } from "./types";
 
 export const MODELS: Model[] = [
-  // --- OpenAI: rates for prompts up to 272K input tokens; cache write = 30-minute lifetime
+  // --- OpenAI: longContext rates apply above 272K input tokens; cache write = 30-minute lifetime
   {
     id: "gpt-6.3-astra", // flagship
     provider: "openai",
@@ -21,6 +21,13 @@ export const MODELS: Model[] = [
     outputPrice: 40,
     cacheReadPrice: 0.4,
     cacheWritePrice: 10,
+    longContext: {
+      aboveInputTokens: 272_000,
+      inputPrice: 16,
+      outputPrice: 60,
+      cacheReadPrice: 0.8,
+      cacheWritePrice: 20,
+    },
     batchDiscount: 0.5,
   },
   {
@@ -31,6 +38,13 @@ export const MODELS: Model[] = [
     outputPrice: 10,
     cacheReadPrice: 0.1,
     cacheWritePrice: 2.5,
+    longContext: {
+      aboveInputTokens: 272_000,
+      inputPrice: 4,
+      outputPrice: 15,
+      cacheReadPrice: 0.2,
+      cacheWritePrice: 5,
+    },
     batchDiscount: 0.5,
   },
   {
@@ -41,6 +55,13 @@ export const MODELS: Model[] = [
     outputPrice: 0.5,
     cacheReadPrice: 0.01,
     cacheWritePrice: 0.125,
+    longContext: {
+      aboveInputTokens: 272_000,
+      inputPrice: 0.2,
+      outputPrice: 0.75,
+      cacheReadPrice: 0.02,
+      cacheWritePrice: 0.25,
+    },
     batchDiscount: 0.5,
   },
 
@@ -66,13 +87,20 @@ export const MODELS: Model[] = [
     batchDiscount: 0.5,
   },
   {
-    id: "claude-haiku-5-5", // smallest; prompts over 100K tokens cost 5x these rates
+    id: "claude-haiku-5-5", // smallest
     provider: "anthropic",
     tier: {},
     inputPrice: 0.1,
     outputPrice: 0.5,
     cacheReadPrice: 0.01,
     cacheWritePrice: 0.125,
+    longContext: {
+      aboveInputTokens: 100_000,
+      inputPrice: 0.5,
+      outputPrice: 2.5,
+      cacheReadPrice: 0.05,
+      cacheWritePrice: 0.625,
+    },
     batchDiscount: 0.5,
   },
 

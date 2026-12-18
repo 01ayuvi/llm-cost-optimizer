@@ -181,6 +181,31 @@ describe("calculateLine", () => {
     }
   });
 
+  it("uses long-context prices only when the input is over the threshold", () => {
+    // Above 100K input tokens every price on this model is 5x higher.
+    const tiered: Model = {
+      id: "epsilon-small", provider: "anthropic", tier: tiers("small"),
+      inputPrice: 1, outputPrice: 2, cacheReadPrice: 0.1, cacheWritePrice: null, batchDiscount: 0,
+      longContext: {
+        aboveInputTokens: 100_000,
+        inputPrice: 5, outputPrice: 10, cacheReadPrice: 0.5, cacheWritePrice: null,
+      },
+    };
+    const run = (avgInputTokens: number, repeatedPrefixShare = 0) =>
+      calculateLine(
+        line({ modelId: "epsilon-small", avgInputTokens, avgOutputTokens: 1000, repeatedPrefixShare }),
+        [tiered],
+      );
+
+    // Exactly at the threshold: standard prices. (100,000*1 + 1,000*2) / 1e6 * 1000 = 102
+    expect(run(100_000).currentMonthlyCost).toBeCloseTo(102, 8);
+    // Over it: ALL tokens pay the higher price. (200,000*5 + 1,000*10) / 1e6 * 1000 = 1010
+    expect(run(200_000).currentMonthlyCost).toBeCloseTo(1010, 8);
+    // Caching uses the long prices too. Prefix = 100,000 tokens:
+    //   (100,000*5 - (90,000*0.5 + 10,000*5)) / 1e6 * 1000 = 405
+    expect(run(200_000, 0.5).savings.caching).toBeCloseTo(405, 8);
+  });
+
   it("rejects shares outside 0-1 and unknown models", () => {
     expect(() => calculateLine(line({ deferrableShare: 1.5 }), catalog)).toThrow(RangeError);
     expect(() => calculateLine(line({ modelId: "nope" }), catalog)).toThrow("Unknown model");

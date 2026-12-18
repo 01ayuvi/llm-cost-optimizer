@@ -29,7 +29,27 @@ export type QualityRequirement =
   | "good_enough"
   | "cheapest_that_works";
 
-export interface Model {
+/** One set of per-token prices. */
+export interface TokenPrices {
+  inputPrice: number;
+  outputPrice: number;
+  /** Price to read a cached prefix. null = the provider offers no prompt caching. */
+  cacheReadPrice: number | null;
+  /** Price to write the prefix into the cache. null = same as inputPrice (no write premium). */
+  cacheWritePrice: number | null;
+}
+
+/**
+ * Higher prices some providers charge for long prompts. Once a request's input
+ * is over the threshold, ALL of its tokens are billed at these prices, not just
+ * the tokens past the threshold.
+ */
+export interface LongContextPrices extends TokenPrices {
+  aboveInputTokens: number;
+}
+
+/** The inherited prices are the standard rates; see longContext for long prompts. */
+export interface Model extends TokenPrices {
   id: string;
   provider: Provider;
   /**
@@ -39,12 +59,8 @@ export interface Model {
    * model for a task it has no rating for.
    */
   tier: Partial<Record<TaskType, QualityTier>>;
-  inputPrice: number;
-  outputPrice: number;
-  /** Price to read a cached prefix. null = the provider offers no prompt caching. */
-  cacheReadPrice: number | null;
-  /** Price to write the prefix into the cache. null = same as inputPrice (no write premium). */
-  cacheWritePrice: number | null;
+  /** Set only when the provider charges more for long prompts. */
+  longContext?: LongContextPrices;
   /** Fraction taken off for batch (wait up to 24h) requests: 0.5 means 50% off. 0 = no batch API. */
   batchDiscount: number;
 }

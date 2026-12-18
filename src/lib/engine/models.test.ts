@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { calculateLine } from "./calculate";
 import { MODELS } from "./models";
+import type { TokenPrices } from "./types";
 
 describe("MODELS", () => {
   it("matches the prices written in PRICING_SOURCES.md", () => {
@@ -10,14 +11,21 @@ describe("MODELS", () => {
     const dollars = (text: string) =>
       [...text.matchAll(/\$(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
 
-    for (const model of MODELS) {
-      const price = sources.find((l) => l.startsWith(`- ${model.id}: `));
-      expect(price, model.id).toBeDefined();
-      expect(dollars(price!), model.id).toEqual([model.inputPrice, model.outputPrice]);
+    const check = (prices: TokenPrices, priceLabel: string, cachingLabel: string) => {
+      const price = sources.find((l) => l.startsWith(`- ${priceLabel}: `));
+      expect(dollars(price ?? ""), priceLabel).toEqual([prices.inputPrice, prices.outputPrice]);
 
-      const caching = sources.find((l) => l.startsWith(`- Prompt caching (${model.id}): `));
-      const expected = [model.cacheWritePrice, model.cacheReadPrice].filter((p) => p !== null);
-      expect(dollars(caching ?? ""), model.id).toEqual(expected);
+      const caching = sources.find((l) => l.startsWith(`- Prompt caching (${cachingLabel}): `));
+      const expected = [prices.cacheWritePrice, prices.cacheReadPrice].filter((p) => p !== null);
+      expect(dollars(caching ?? ""), cachingLabel).toEqual(expected);
+    };
+
+    for (const model of MODELS) {
+      check(model, model.id, model.id);
+      if (model.longContext) {
+        const over = `over ${model.longContext.aboveInputTokens / 1000}K input tokens`;
+        check(model.longContext, `${model.id} (${over})`, `${model.id}, ${over}`);
+      }
     }
   });
 

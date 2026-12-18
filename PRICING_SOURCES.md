@@ -7,13 +7,19 @@ each provider's official pages on 2026-12-18. The engine's copy is in
 ## OpenAI
 - gpt-6.3-astra: input $8.00 / output $40.00 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
 - Prompt caching (gpt-6.3-astra): write $10.00 / read $0.40 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
+- gpt-6.3-astra (over 272K input tokens): input $16.00 / output $60.00 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
+- Prompt caching (gpt-6.3-astra, over 272K input tokens): write $20.00 / read $0.80 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
 - gpt-6.2-sol: input $2.00 / output $10.00 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
 - Prompt caching (gpt-6.2-sol): write $2.50 / read $0.10 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
+- gpt-6.2-sol (over 272K input tokens): input $4.00 / output $15.00 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
+- Prompt caching (gpt-6.2-sol, over 272K input tokens): write $5.00 / read $0.20 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
 - gpt-6-luna: input $0.10 / output $0.50 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
 - Prompt caching (gpt-6-luna): write $0.125 / read $0.01 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
+- gpt-6-luna (over 272K input tokens): input $0.20 / output $0.75 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
+- Prompt caching (gpt-6-luna, over 272K input tokens): write $0.25 / read $0.02 per 1M tokens -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
 - Batch: 50% off -- https://developers.openai.com/api/docs/guides/batch -- checked 2026-12-18
 - Batch + caching stack: yes. The batch price table lists cached input and cache writes at half the standard rate -- https://developers.openai.com/api/docs/pricing -- checked 2026-12-18
-- Note: these are the rates for prompts up to 272K input tokens; longer prompts cost more. Cache writes use the default 30-minute lifetime.
+- Note: above 272K input tokens, the higher rates apply to every token in the request. Cache writes use the default 30-minute lifetime.
 
 ## Anthropic
 - claude-fable-5-2: input $8.00 / output $40.00 per 1M tokens -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
@@ -22,9 +28,11 @@ each provider's official pages on 2026-12-18. The engine's copy is in
 - Prompt caching (claude-sonnet-5-5): write $2.50 / read $0.10 per 1M tokens -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
 - claude-haiku-5-5: input $0.10 / output $0.50 per 1M tokens -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
 - Prompt caching (claude-haiku-5-5): write $0.125 / read $0.01 per 1M tokens -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
+- claude-haiku-5-5 (over 100K input tokens): input $0.50 / output $2.50 per 1M tokens -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
+- Prompt caching (claude-haiku-5-5, over 100K input tokens): write $0.625 / read $0.05 per 1M tokens -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
 - Batch: 50% off -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
 - Batch + caching stack: yes. The page says the caching multipliers "stack with other pricing modifiers, including the Batch API discount" -- https://platform.claude.com/docs/en/about-claude/pricing -- checked 2026-12-18
-- Note: claude-haiku-5-5 rates are for prompts up to 100,000 tokens; longer prompts cost 5x. Cache writes use the 5-minute lifetime.
+- Note: above 100K input tokens, claude-haiku-5-5's higher rates apply to every token in the request. Cache writes use the 5-minute lifetime.
 
 ## Google (Gemini)
 - gemini-4-carbon: input $4.00 / output $20.00 per 1M tokens -- https://ai.google.dev/gemini-api/docs/pricing -- checked 2026-12-18

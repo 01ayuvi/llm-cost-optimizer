@@ -19,6 +19,7 @@ import type {
   Model,
   QualityRequirement,
   QualityTier,
+  TokenPrices,
   WorkloadLine,
 } from "./types";
 
@@ -67,25 +68,35 @@ interface CostOptions {
 
 const NO_LEVERS: CostOptions = { caching: false, batch: false };
 
-function inputCostPerRequest(model: Model, line: WorkloadLine, caching: boolean): number {
+/**
+ * The prices that apply to this line on this model. Uses the AVERAGE input
+ * length, so a line that mixes short and very long prompts is an approximation.
+ */
+function pricesFor(model: Model, line: WorkloadLine): TokenPrices {
+  const long = model.longContext;
+  return long && line.avgInputTokens > long.aboveInputTokens ? long : model;
+}
+
+function inputCostPerRequest(prices: TokenPrices, line: WorkloadLine, caching: boolean): number {
   const tokens = line.avgInputTokens;
-  if (!caching || model.cacheReadPrice === null) {
-    return tokens * model.inputPrice;
+  if (!caching || prices.cacheReadPrice === null) {
+    return tokens * prices.inputPrice;
   }
   const prefix = tokens * line.repeatedPrefixShare;
   const fresh = tokens - prefix;
-  const writePrice = model.cacheWritePrice ?? model.inputPrice;
+  const writePrice = prices.cacheWritePrice ?? prices.inputPrice;
   return (
-    fresh * model.inputPrice +
-    prefix * CACHE_HIT_RATE * model.cacheReadPrice +
+    fresh * prices.inputPrice +
+    prefix * CACHE_HIT_RATE * prices.cacheReadPrice +
     prefix * (1 - CACHE_HIT_RATE) * writePrice
   );
 }
 
 function sliceMonthlyCost(slice: Slice, line: WorkloadLine, options: CostOptions): number {
+  const prices = pricesFor(slice.model, line);
   const perRequest =
-    (inputCostPerRequest(slice.model, line, options.caching) +
-      line.avgOutputTokens * slice.model.outputPrice) /
+    (inputCostPerRequest(prices, line, options.caching) +
+      line.avgOutputTokens * prices.outputPrice) /
     TOKENS_PER_PRICE_UNIT;
   const cost = perRequest * slice.requests;
   if (!options.batch) return cost;
