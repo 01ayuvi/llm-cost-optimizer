@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Design tokens. Each one becomes Tailwind classes: --color-brand -> bg-brand, text-brand. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+
+  --color-page: #f1f5f2;
+  --color-surface: #ffffff;
+  --color-ink: #10231d;
+  --color-muted: #4b5d56;
+  --color-line: #d3ddd7;
+  --color-field: #75877f; /* input borders: 3:1 contrast on white */
+
+  --color-brand: #0b6e4f;
+  --color-brand-soft: #e2f1ea;
+  --color-deep: #0b2a21;
+  --color-deep-muted: #b4cbc1;
+  --color-lime: #c5f36b;
+
+  --color-bar: #17936a;
+  --color-bar-total: #5f7069;
+
+  --color-warn: #6b4700;
+  --color-warn-soft: #fff3d1;
+  --color-danger: #94280f;
+  --color-danger-soft: #fdebe6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* One clear focus ring everywhere, for keyboard users. */
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+input[type="range"] {
+  accent-color: var(--color-brand);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
