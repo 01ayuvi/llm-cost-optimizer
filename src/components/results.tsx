@@ -133,6 +133,7 @@ interface HeadlineProps {
 function Headline({ report, headingRef, migration }: HeadlineProps) {
   // Only celebrate a saving that is worth having.
   const worthIt = report.verdict === "big" || report.verdict === "normal";
+  const movesTraffic = report.lines.some((l) => l.switchRisk || l.routingNote);
   return (
     <div className="rounded-3xl bg-deep p-6 text-white sm:p-10">
       <h2
@@ -174,6 +175,11 @@ function Headline({ report, headingRef, migration }: HeadlineProps) {
       <p className="mt-8 max-w-2xl border-t border-white/15 pt-5 leading-relaxed">
         {summarise(report, migration)}
       </p>
+      {movesTraffic && (
+        <p className="mt-3 text-sm text-deep-muted">
+          Based on list prices. Test before you switch; see the risks for each workload below.
+        </p>
+      )}
     </div>
   );
 }
