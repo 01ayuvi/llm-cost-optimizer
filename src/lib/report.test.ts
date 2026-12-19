@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { MODELS } from "./engine/models";
+import type { WorkloadLine } from "./engine/types";
+import { modelName } from "./labels";
+import { buildReport, migrationPayback } from "./report";
+
+// These tests use the real catalog, so they check rules and wording, not prices.
+
+function line(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
+  return {
+    modelId: "gpt-6.3-astra",
+    requestsPerMonth: 100_000,
+    avgInputTokens: 2000,
+    avgOutputTokens: 500,
+    taskType: "chat",
+    qualityRequirement: "good_enough",
+    repeatedPrefixShare: 0,
+    deferrableShare: 0,
+    ...overrides,
+  };
+}
+
+describe("buildReport", () => {
+  it("adds up the lines, and lever totals equal the total saving", () => {
+    const report = buildReport(
+      [
+        line({ repeatedPrefixShare: 0.5, deferrableShare: 0.5 }),
+        line({ qualityRequirement: "must_stay_frontier", repeatedPrefixShare: 0.8 }),
+      ],
+      MODELS,
+    );
+    const levers = Object.values(report.levers).reduce((a, b) => a + b, 0);
+    expect(levers).toBeCloseTo(report.monthlySavings, 6);
+    expect(report.currentMonthlyCost - report.optimizedMonthlyCost).toBeCloseTo(levers, 6);
+    expect(report.annualSavings).toBeCloseTo(report.monthlySavings * 12, 6);
+  });
+
+  it("picks the verdict from the size of the saving", () => {
+    const verdict = (overrides: Partial<WorkloadLine>) =>
+      buildReport([line(overrides)], MODELS).verdict;
+    expect(verdict({})).toBe("big");
+    expect(verdict({ requestsPerMonth: 20_000 })).toBe("normal");
+    expect(verdict({ requestsPerMonth: 500 })).toBe("small");
+
+    const cheap = buildReport([line({ modelId: "claude-haiku-5-5" })], MODELS);
+    expect(cheap.verdict).toBe("efficient");
+    expect(cheap.monthlySavings).toBe(0);
+    expect(cheap.lines[0].reason).toContain("Keep Claude Haiku 5.5");
+  });
+
+  it("names a new provider only when the company is not already in use", () => {
+    const alone = buildReport([line()], MODELS).lines[0];
+    expect(alone.result.recommendedModelId).toBe("claude-haiku-5-5");
+    expect(alone.newProviders).toEqual(["Anthropic"]);
+
+    const both = buildReport([line(), line({ modelId: "claude-opus-5-5" })], MODELS);
+    expect(both.lines[0].newProviders).toEqual([]);
+  });
+
+  it("flags thin evidence and higher risk on a budget pick", () => {
+    const [report] = buildReport(
+      [line({ qualityRequirement: "cheapest_that_works" })],
+      MODELS,
+    ).lines;
+    expect(report.thinEvidence).toEqual(["Ministral 3 3B"]);
+    expect(report.switchRisk?.level).toBe("Higher risk");
+  });
+
+  it("warns when the current model is not suitable, and suggests a stronger one", () => {
+    const [report] = buildReport(
+      [
+        line({
+          modelId: "ministral-3-3b-25-12",
+          taskType: "code",
+          qualityRequirement: "cheapest_that_works",
+        }),
+      ],
+      MODELS,
+    ).lines;
+    expect(report.currentModelWarning).toMatch(/below our minimum.*Test a stronger model such as/);
+    expect(buildReport([line()], MODELS).lines[0].currentModelWarning).toBeNull();
+  });
+});
+
+describe("migrationPayback", () => {
+  it("subtracts the one-off cost from first-year savings", () => {
+    // 20 h x $100 = $2,000. $500 a month = $6,000 a year, so $4,000 net after 4 months.
+    expect(migrationPayback(500, 20, 100)).toEqual({
+      cost: 2000,
+      firstYearNet: 4000,
+      paybackMonths: 4,
+    });
+    expect(migrationPayback(0, 20, 100).paybackMonths).toBeNull();
+  });
+});
+
+it("gives every model a display name", () => {
+  for (const { id } of MODELS) expect(modelName(id), id).not.toBe(id);
+});
