@@ -3,8 +3,9 @@
 ## Target user
 **Engineering lead or CTO at a seed-to-Series-A startup (5–50 people) where LLM calls are
 part of the product, spending $2k–$20k a month on APIs.** At this stage the bill is big
-enough to hurt gross margin but nobody owns it full time. Our interviews matched this: a
-legal-tech CTO spending ~22% of revenue on APIs, and an ML engineer on a ~$20k/month team.
+enough to hurt gross margin but nobody owns it full time. One interview matched this
+closely: a legal-tech CTO spending ~22% of revenue on APIs. An ML engineer at a larger
+Series B company (~$20k/month) had the same problems.
 
 Secondary user: a **non-technical owner whose AI features were built by an agency**. One
 D2C head of product went from a $3k budget to a $14k bill and found out from the card
@@ -32,8 +33,9 @@ Three triggers came up repeatedly:
    not an ad. Target: 40 users.
 2. **Answer bill-spike threads** on Reddit, HN and Discord with a real worked example and a
    link to a shared report (not a sales pitch). Target: 20 users.
-3. **Warm network:** our 6 interviewees plus their teams run their real workloads and get
-   their report. Ask each to forward it to one peer. Target: 15 users.
+3. **Warm network:** our 6 interviewees (3 written up in CUSTOMER_CONVERSATIONS.md) plus
+   their teams run their real workloads and get their report. Ask each to forward it to one
+   peer. Target: 15 users.
 4. **Agencies:** one AI agency manages many client bills (our D2C case). Offer agencies a
    free report to show clients. Target: 3 agencies, 15 users.
 5. **Built-in growth loop:** every saved report has a public link and a preview image
@@ -42,9 +44,9 @@ Three triggers came up repeatedly:
 ## A channel only Meterline can use
 **Meterline's routing gateway already sees real traffic.** Every gateway trial user gets an
 automatic Rightsize report built from their actual request volumes and token counts, with
-no manual input. This answers the top objection from our interviews ("prove it on my
-data") without anyone uploading prompts to an unknown website, because the data already
-sits with a vendor they chose. No independent calculator can do this.
+no manual input. This answers the top objection from our interviews ("Show it on my test
+set, not a public benchmark.") without anyone uploading prompts to an unknown website,
+because the data already sits with a vendor they chose. No independent calculator can do this.
 
 ## Good week-1 numbers (targets, not results)
 | Metric | Target |
