@@ -68,8 +68,8 @@ the brief into steps, draft documents, and review what Claude Code produced.
 
 What I didn't hand over: the customer conversations (I ran them myself; quotes are
 copied word for word from the chats), my build log hours and "stuck on" entries, and
-the final call on trade-offs. I also didn't trust prices blindly: every price had to come
-from an official page with a link, and I spot-checked some myself.
+the final call on trade-offs. I also didn't trust prices blindly. Prices had to come from
+official pages with a link, and Claude checked Anthropic's prices against the official page.
 
 AI was wrong several times. Claude Code's first commit for the test setup went in without
 Vitest installed; it caught and fixed that itself before pushing. My GTM draft quoted "prove it
