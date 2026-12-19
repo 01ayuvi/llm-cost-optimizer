@@ -1,7 +1,8 @@
 // Values used in more than one place on the site.
 
-/** Working name. Change it here and it changes everywhere. */
-export const APP_NAME = "LLM Cost Optimizer";
+/** The app's name. Change it here and it changes everywhere on the site. */
+export const APP_NAME = "Rightsize";
+export const TAGLINE = "What should your LLM bill be?";
 
 const REPO = "https://github.com/01ayuvi/llm-cost-optimizer/blob/main";
 export const PRICING_SOURCES_URL = `${REPO}/PRICING_SOURCES.md`;

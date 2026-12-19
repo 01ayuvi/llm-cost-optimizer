@@ -1,1 +1,1 @@
-# LLM Cost Optimizer
+# Rightsize

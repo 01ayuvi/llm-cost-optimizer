@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import { APP_NAME } from "@/lib/site";
+import { APP_NAME, TAGLINE } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -10,8 +10,7 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: `${APP_NAME}: find out what your LLM bill could be`,
-  description:
-    "Describe your LLM workloads and see what you could save by switching models, routing, caching and batching. Official prices, public benchmarks, no login.",
+  description: `${TAGLINE} See what you could save by switching models, routing, caching and batching. Official prices, public benchmarks, no login.`,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
