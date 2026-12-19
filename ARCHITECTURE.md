@@ -14,6 +14,9 @@ that scored 0% on a coding benchmark. The cut-offs and sources are in `MODEL_TIE
 Models are compared on final cost, after caching and batch, not on list price. A model with
 a lower list price but no caching can cost more in the end, so we do not suggest it.
 
+When two models cost the same, the provider already in use wins, because that is less work
+to switch to.
+
 The engine only looks for savings. If someone already uses a model below their
 requirement, it does not recommend paying more for a better one.
 
@@ -35,3 +38,18 @@ then 30% is routed away from that model. Nothing is counted twice, because the r
 saving is measured from the cost after the downgrade.
 
 Trade-off: routing can add a second provider, which means another API to set up and test.
+
+## Results page notes
+
+- **Where the work happens:** the form and the cost engine run in the browser, so results
+  are instant and the numbers never leave the user's machine at this stage.
+- **Layers:** `src/lib/engine` does the maths, `src/lib/report.ts` turns it into sentences,
+  warnings and totals, and `src/components` only displays it. The first two have no React in
+  them, so they can be tested directly.
+- **Saved form:** the form is kept in `localStorage`. Everything read back is checked, and the
+  page still works when storage is blocked.
+- **Chart:** plain HTML and CSS, to avoid sending a chart library to phones.
+- **"Already efficient" rule:** the brief says under $50 a month. We also treat a saving below
+  5% of the bill as already efficient, unless it is over $1,000 a month.
+- **No false comfort:** if a model in use is rated below the quality the user asked for, the
+  page never says the setup is efficient, even when there is nothing to save.
