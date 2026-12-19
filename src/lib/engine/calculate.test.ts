@@ -133,6 +133,19 @@ describe("calculateLine", () => {
     }
   });
 
+  it("does not switch to a model whose final cost is higher", () => {
+    // beta-large with caching costs $9.65 (worked out in the next test). theta is
+    // cheaper at list price ($14 against $17.5) but has no caching, so we stay.
+    const noCache: Model = {
+      id: "theta-mid", provider: "mistral", tier: tiers("good_enough"),
+      inputPrice: 4, outputPrice: 12, cacheReadPrice: null, cacheWritePrice: null, batchDiscount: 0,
+    };
+    const run = (repeatedPrefixShare: number) =>
+      calculateLine(line({ modelId: "beta-large", repeatedPrefixShare }), [betaLarge, noCache]);
+    expect(run(0).recommendedModelId).toBe("theta-mid");
+    expect(run(1).recommendedModelId).toBe("beta-large");
+  });
+
   it("skips routing when it would not lower the final cost", () => {
     // theta costs a little less than beta-large at list price, but has no caching.
     const noCache: Model = {

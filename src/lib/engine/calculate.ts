@@ -6,7 +6,8 @@
 // Because the savings chain end to end, they always add up to
 // current cost - optimized cost, so nothing is counted twice.
 //
-//   a) downgrade  - switch to the cheapest model that meets the quality need.
+//   a) downgrade  - switch to the cheapest model that meets the quality need,
+//                   if the final cost (after caching and batch) is lower too.
 //                   First, because every later lever depends on which model runs.
 //   b) routing    - only for "must stay frontier": send a share of easy requests to
 //                   the cheapest model that is at least good enough for the task.
@@ -153,29 +154,52 @@ function listCost(model: Model, line: WorkloadLine): number {
   return monthlyCost([{ model, requests: line.requestsPerMonth }], line, NO_LEVERS);
 }
 
-/** Cheapest model for this line. Ties are broken by id, so the result never depends on catalog order. */
-function cheapest(models: Model[], line: WorkloadLine): Model | undefined {
-  return [...models].sort(
-    (a, b) => listCost(a, line) - listCost(b, line) || a.id.localeCompare(b.id),
-  )[0];
+/** Cost of a traffic split at list price, then with caching, then with batch on top. */
+function costsAfterRouting(slices: Slice[], line: WorkloadLine) {
+  const afterRouting = monthlyCost(slices, line, NO_LEVERS);
+  const withCaching = monthlyCost(slices, line, { caching: true, batch: false });
+  // Keep caching only if it lowers cost: a high cache-write price can make it a loss.
+  const useCaching = withCaching < afterRouting;
+  return {
+    afterRouting,
+    afterCaching: useCaching ? withCaching : afterRouting,
+    afterBatch: monthlyCost(slices, line, { caching: useCaching, batch: true }),
+  };
 }
 
-/** The cheapest model rated minTier or better for this task that also costs less than `than`. */
+/** Monthly cost with ALL traffic on one model, after caching and batch. */
+function finalCost(model: Model, line: WorkloadLine): number {
+  return costsAfterRouting([{ model, requests: line.requestsPerMonth }], line).afterBatch;
+}
+
+/**
+ * Models we can defend recommending for this line, cheapest final cost first.
+ * Ties are broken by id, so the result never depends on catalog order.
+ */
+function eligibleModels(minTier: QualityTier, line: WorkloadLine, catalog: Model[]): Model[] {
+  return catalog
+    .filter((m) => {
+      const tier = m.tier[line.taskType];
+      // No rating for this task: we cannot defend recommending it, so skip it.
+      return !m.legacy && tier !== undefined && TIER_RANK[tier] >= TIER_RANK[minTier];
+    })
+    .sort((a, b) => finalCost(a, line) - finalCost(b, line) || a.id.localeCompare(b.id));
+}
+
+/**
+ * The cheapest model rated minTier or better that beats `than` twice: at list
+ * price (so the lever's own saving is never negative) and on final cost (a lower
+ * list price can still lose to a model with cheap caching).
+ */
 function cheapestWithTier(
   minTier: QualityTier,
   than: Model,
   line: WorkloadLine,
   catalog: Model[],
 ): Model | undefined {
-  const costToBeat = listCost(than, line);
-  const candidates = catalog.filter((m) => {
-    if (m.legacy) return false;
-    const tier = m.tier[line.taskType];
-    // No rating for this task yet: we cannot defend recommending it, so skip it.
-    if (tier === undefined) return false;
-    return TIER_RANK[tier] >= TIER_RANK[minTier] && listCost(m, line) < costToBeat;
-  });
-  return cheapest(candidates, line);
+  return eligibleModels(minTier, line, catalog).find(
+    (m) => listCost(m, line) < listCost(than, line) && finalCost(m, line) < finalCost(than, line),
+  );
 }
 
 /** a) Downgrade: the cheapest model that meets the requirement for this task type. */
@@ -205,19 +229,6 @@ function assertValidLine(line: WorkloadLine): void {
       throw new RangeError("Shares must be between 0 and 1.");
     }
   }
-}
-
-/** Cost of a traffic split at list price, then with caching, then with batch on top. */
-function costsAfterRouting(slices: Slice[], line: WorkloadLine) {
-  const afterRouting = monthlyCost(slices, line, NO_LEVERS);
-  const withCaching = monthlyCost(slices, line, { caching: true, batch: false });
-  // Keep caching only if it lowers cost: a high cache-write price can make it a loss.
-  const useCaching = withCaching < afterRouting;
-  return {
-    afterRouting,
-    afterCaching: useCaching ? withCaching : afterRouting,
-    afterBatch: monthlyCost(slices, line, { caching: useCaching, batch: true }),
-  };
 }
 
 export function calculateLine(line: WorkloadLine, catalog: Model[]): LineResult {

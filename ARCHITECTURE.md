@@ -11,6 +11,9 @@ Each model has a tier for each task type: `frontier`, `good_enough`, `budget` or
 Without it, the engine recommended the cheapest model for everything, including a model
 that scored 0% on a coding benchmark. The cut-offs and sources are in `MODEL_TIERS.md`.
 
+Models are compared on final cost, after caching and batch, not on list price. A model with
+a lower list price but no caching can cost more in the end, so we do not suggest it.
+
 The engine only looks for savings. If someone already uses a model below their
 requirement, it does not recommend paying more for a better one.
 

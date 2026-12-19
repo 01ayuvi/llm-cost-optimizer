@@ -137,7 +137,7 @@ describe("quality tiers", () => {
 });
 
 describe("lever savings on the real catalog", () => {
-  it("are never negative, and routing never raises the final cost", () => {
+  it("are never negative, and no switch or routing raises the final cost", () => {
     for (const { id: modelId } of MODELS) {
       for (const taskType of TASK_TYPES) {
         for (const qualityRequirement of REQUIREMENTS) {
@@ -154,6 +154,12 @@ describe("lever savings on the real catalog", () => {
               const label = JSON.stringify(line);
               // Tolerance: adding decimals can leave an error around 1e-16.
               expect(Math.min(...Object.values(result.savings)), label).toBeGreaterThanOrEqual(-1e-9);
+
+              // Same line with only the current model available, so it cannot switch.
+              const stayed = calculateLine(line, MODELS.filter((m) => m.id === modelId));
+              expect(result.optimizedMonthlyCost, label).toBeLessThanOrEqual(
+                stayed.optimizedMonthlyCost + 1e-9,
+              );
 
               if (result.routedModelId === null) continue;
               // Same line with only the main model available, so it cannot route.
