@@ -5,6 +5,7 @@ import { buildRequestBody, callGemini } from "@/lib/intake/gemini";
 import { handleIntake } from "@/lib/intake/handle-intake";
 import type { IntakeErrorCode } from "@/lib/intake/messages";
 import { checkRateLimit, reserveSpend, settleSpend } from "@/lib/server/limits";
+import { readJson } from "@/lib/server/read-json";
 import { getSupabase } from "@/lib/server/supabase";
 
 const STATUS: Record<IntakeErrorCode, number> = {
@@ -20,35 +21,22 @@ const STATUS: Record<IntakeErrorCode, number> = {
   invalid_output: 502,
 };
 
-/** 2,000 characters fit easily. Anything bigger is refused before we read it as JSON. */
-const MAX_BODY_BYTES = 20_000;
-
-async function readDescription(request: Request): Promise<{ tooLong: boolean; value: unknown }> {
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
-    return { tooLong: true, value: null };
-  }
-  try {
-    const body: unknown = await request.json();
-    const value = typeof body === "object" && body !== null && "description" in body;
-    return { tooLong: false, value: value ? body.description : null };
-  } catch {
-    return { tooLong: false, value: null };
-  }
-}
-
 export async function POST(request: Request) {
-  const { tooLong, value } = await readDescription(request);
-  const result = tooLong
-    ? ({ ok: false, error: "too_long" } as const)
-    : await handleIntake(value, {
-        isConfigured: Boolean(process.env.GEMINI_API_KEY) && getSupabase() !== null,
-        checkRateLimit: () => checkRateLimit(request.headers, "intake"),
-        reserveSpend,
-        settleSpend,
-        buildRequestBody,
-        callModel: callGemini,
-        logError: (message) => console.error(message),
-      });
+  const body = await readJson(request);
+  const description =
+    typeof body === "object" && body !== null && "description" in body ? body.description : null;
+  const result =
+    body === "too_long"
+      ? ({ ok: false, error: "too_long" } as const)
+      : await handleIntake(description, {
+          isConfigured: Boolean(process.env.GEMINI_API_KEY) && getSupabase() !== null,
+          checkRateLimit: () => checkRateLimit(request.headers, "intake"),
+          reserveSpend,
+          settleSpend,
+          buildRequestBody,
+          callModel: callGemini,
+          logError: (message) => console.error(message),
+        });
 
   return result.ok
     ? Response.json({ lines: result.lines })

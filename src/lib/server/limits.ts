@@ -5,7 +5,7 @@ import { getSupabase } from "./supabase";
 /** Requests allowed per visitor per hour, for each protected route. */
 const HOURLY_LIMITS = {
   intake: 10,
-  leads: 5, // for the lead form
+  leads: 5
 } as const;
 
 /** AI intake stops for the day at this total. ARCHITECTURE.md explains why it is $2. */
