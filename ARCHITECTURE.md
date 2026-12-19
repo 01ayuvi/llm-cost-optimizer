@@ -13,3 +13,20 @@ that scored 0% on a coding benchmark. The cut-offs and sources are in `MODEL_TIE
 
 The engine only looks for savings. If someone already uses a model below their
 requirement, it does not recommend paying more for a better one.
+
+### Routing follows the tiers
+
+Routing means sending the easy requests to a cheaper model and keeping the rest where they
+are. The rules:
+
+- **When:** only for "must stay frontier" lines. With the other requirements, the downgrade
+  step has already moved all traffic to the cheapest model they accept.
+- **Where to:** the cheapest model, from any provider, that is at least `good_enough` for
+  that task. It must also cost less than the line's main model.
+- **How much:** 30% of requests (`ROUTING_SHARE`), an assumption we keep low on purpose.
+
+A line can get both a downgrade and routing: first it moves to a cheaper frontier model,
+then 30% is routed away from that model. Nothing is counted twice, because the routing
+saving is measured from the cost after the downgrade.
+
+Trade-off: routing can add a second provider, which means another API to set up and test.

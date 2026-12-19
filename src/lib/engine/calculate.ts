@@ -8,8 +8,10 @@
 //
 //   a) downgrade  - switch to the cheapest model that meets the quality need.
 //                   First, because every later lever depends on which model runs.
-//   b) routing    - only when no downgrade happened: send a share of easy requests
-//                   to the provider's smallest model.
+//   b) routing    - only for "must stay frontier": send a share of easy requests to
+//                   the cheapest model that is at least good enough for the task.
+//                   Other requirements already moved ALL traffic to the cheapest
+//                   model they accept, so there is nothing left to route.
 //   c) caching    - priced with the CHOSEN model(s), never the old one.
 //   d) batch      - discount on the deferrable share of whatever cost is left.
 //   e) Meterline  - flat discount on the final cost, reported separately.
@@ -27,10 +29,10 @@ import type {
 const TOKENS_PER_PRICE_UNIT = 1_000_000;
 
 /**
- * Share of requests routed to a small model when routing applies.
+ * Share of requests routed to a cheaper model when routing applies.
  * Assumption: in a typical production workload, roughly a third of requests are
- * short, simple ones (greetings, yes/no checks, short lookups) that a small
- * model answers as well as a large one. We pick 30% rather than a higher figure
+ * short, simple ones (greetings, yes/no checks, short lookups) that a "good enough"
+ * model answers as well as a frontier one. We pick 30% rather than a higher figure
  * to stay conservative. It is a stated assumption, not a measured number.
  */
 export const ROUTING_SHARE = 0.3;
@@ -157,30 +159,39 @@ function cheapest(models: Model[], line: WorkloadLine): Model | undefined {
   )[0];
 }
 
-/** a) Downgrade: the cheapest model that meets the requirement for this task type. */
-// "Must stay frontier" only accepts frontier-tier models, so it can switch to a
-// cheaper frontier model but never drops to a lower tier.
-function pickDowngrade(current: Model, line: WorkloadLine, catalog: Model[]): Model {
-  const minRank = TIER_RANK[MIN_TIER[line.qualityRequirement]];
-  const currentCost = listCost(current, line);
+/** The cheapest model rated minTier or better for this task that also costs less than `than`. */
+function cheapestWithTier(
+  minTier: QualityTier,
+  than: Model,
+  line: WorkloadLine,
+  catalog: Model[],
+): Model | undefined {
+  const costToBeat = listCost(than, line);
   const candidates = catalog.filter((m) => {
     if (m.legacy) return false;
     const tier = m.tier[line.taskType];
     // No rating for this task yet: we cannot defend recommending it, so skip it.
     if (tier === undefined) return false;
-    return TIER_RANK[tier] >= minRank && listCost(m, line) < currentCost;
+    return TIER_RANK[tier] >= TIER_RANK[minTier] && listCost(m, line) < costToBeat;
   });
-  return cheapest(candidates, line) ?? current;
+  return cheapest(candidates, line);
 }
 
-/** b) Routing target: the cheapest non-legacy model from the same provider, if it is cheaper than the chosen one. */
+/** a) Downgrade: the cheapest model that meets the requirement for this task type. */
+// "Must stay frontier" only accepts frontier-tier models, so it can switch to a
+// cheaper frontier model but never drops to a lower tier.
+function pickDowngrade(current: Model, line: WorkloadLine, catalog: Model[]): Model {
+  return cheapestWithTier(MIN_TIER[line.qualityRequirement], current, line, catalog) ?? current;
+}
+
+/**
+ * b) Routing target for the easy requests of a "must stay frontier" line: the
+ * cheapest model, from any provider, that is at least good enough for the task.
+ * null = routing does not apply, or no such model is cheaper than the chosen one.
+ */
 function pickRoutingTarget(chosen: Model, line: WorkloadLine, catalog: Model[]): Model | null {
-  const smallest = cheapest(
-    catalog.filter((m) => m.provider === chosen.provider && !m.legacy),
-    line,
-  );
-  if (!smallest || smallest.id === chosen.id) return null;
-  return listCost(smallest, line) < listCost(chosen, line) ? smallest : null;
+  if (line.qualityRequirement !== "must_stay_frontier") return null;
+  return cheapestWithTier("good_enough", chosen, line, catalog) ?? null;
 }
 
 function assertValidLine(line: WorkloadLine): void {
@@ -209,8 +220,8 @@ export function calculateLine(line: WorkloadLine, catalog: Model[]): LineResult 
   let slices: Slice[] = [{ model: chosen, requests }];
   const afterDowngrade = monthlyCost(slices, line, NO_LEVERS);
 
-  // b) Routing, only if we did not already switch models
-  const routedTo = chosen.id === current.id ? pickRoutingTarget(chosen, line, catalog) : null;
+  // b) Routing, only for "must stay frontier"; the rest stays on the chosen model
+  const routedTo = pickRoutingTarget(chosen, line, catalog);
   if (routedTo) {
     slices = [
       { model: chosen, requests: requests * (1 - ROUTING_SHARE) },

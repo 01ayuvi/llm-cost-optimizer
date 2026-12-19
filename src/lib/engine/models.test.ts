@@ -99,7 +99,7 @@ describe("quality tiers", () => {
     for (const current of MODELS) {
       for (const taskType of TASK_TYPES) {
         for (const requirement of Object.keys(allowed) as QualityRequirement[]) {
-          const { recommendedModelId } = calculateLine(
+          const { recommendedModelId, routedModelId } = calculateLine(
             {
               modelId: current.id,
               requestsPerMonth: 1000,
@@ -112,6 +112,14 @@ describe("quality tiers", () => {
             },
             MODELS,
           );
+          // Routed requests may go to a good-enough model, never lower.
+          if (routedModelId !== null) {
+            const routed = MODELS.find((m) => m.id === routedModelId);
+            expect(requirement, `routed to ${routedModelId}`).toBe("must_stay_frontier");
+            expect(allowed.good_enough, `routed to ${routedModelId} for ${taskType}`).toContain(
+              routed?.tier[taskType],
+            );
+          }
           if (recommendedModelId === current.id) continue; // no switch suggested
           switches += 1;
           const recommended = MODELS.find((m) => m.id === recommendedModelId);

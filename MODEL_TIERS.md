@@ -6,9 +6,13 @@ tiers match the three quality options a user can pick:
 | Tier | Allowed for |
 |---|---|
 | frontier | "Must stay frontier", and everything below |
-| good enough | "Good enough is fine", and "cheapest that works" |
+| good enough | "Good enough is fine", "cheapest that works", and the routed 30% described below |
 | budget | "Cheapest that works" only |
 | not suitable | Nothing: the engine never recommends it for that task |
+
+**Routing.** On a "must stay frontier" line, the engine assumes 30% of requests are easy
+and sends those to the cheapest model that is at least "good enough" for the task. The
+other 70% stay on a frontier model. Lines with any other requirement are never routed.
 
 Older models marked `legacy` in the engine have no tier, because the engine never
 recommends them. The engine's copy of these tiers is in `src/lib/engine/models.ts`,
@@ -264,6 +268,10 @@ margin of error.
 - Qwen/Qwen3.5-9B on classification: 80.1% of the best IFBench score (line: 80%)
 - Qwen/Qwen3.5-9B on summarisation: 78.9% of the best AA-LCR v1.1 score (line: 80%)
 - Qwen/Qwen3.5-9B on rag: 78.9% of the best AA-LCR v1.1 score (line: 80%)
+
+**Routing on "must stay frontier" lines.** These lines do send some requests to a model
+that is not frontier. We think that is fair for easy requests only, and never below "good
+enough". The 30% is our assumption, not a measured number.
 
 **"Budget" is still a risk.** It means "not ruled out", not "good". The weakest case is
 ministral-3-3b-25-12, which stays budget for chat, classification and summarisation on thin

@@ -107,6 +107,32 @@ describe("calculateLine", () => {
     expect(run("code").recommendedModelId).toBe("gamma-mid");
   });
 
+  it("routes only must-stay-frontier lines, to the cheapest good-enough model", () => {
+    // alpha-large -> beta-large (cheapest frontier), then 30% of requests go to
+    // gamma-mid ($4). alpha-small ($1.75) is cheaper but only "budget", so it is skipped.
+    //   routing: 17.5 -> 0.7*17.5 + 0.3*4 = 13.45, saving 4.05
+    const chat = calculateLine(line({ qualityRequirement: "must_stay_frontier" }), catalog);
+    expect(chat.recommendedModelId).toBe("beta-large");
+    expect(chat.routedModelId).toBe("gamma-mid");
+    expect(chat.savings.routing).toBeCloseTo(4.05, 10);
+
+    // The tier is per task: gamma-mid is only "budget" at code, so beta-mid gets them.
+    const code = calculateLine(
+      line({ taskType: "code", qualityRequirement: "must_stay_frontier" }),
+      catalog,
+    );
+    expect(code.routedModelId).toBe("beta-mid");
+
+    // Other requirements never route, whether or not the line switches model.
+    for (const qualityRequirement of ["good_enough", "cheapest_that_works"] as const) {
+      for (const { id } of catalog) {
+        const result = calculateLine(line({ modelId: id, qualityRequirement }), catalog);
+        expect(result.routedModelId, `${id}, ${qualityRequirement}`).toBeNull();
+        expect(result.savings.routing).toBe(0);
+      }
+    }
+  });
+
   it("prices caching with the new model, not the old one", () => {
     // Code + good enough -> moves from alpha-large to beta-mid. Prefix = 1,000 tokens.
     // beta-mid saving per request: 1000*2 - (1000*0.9*0.2 + 1000*0.1*2.5) = 1570
@@ -129,7 +155,7 @@ describe("calculateLine", () => {
   });
 
   it("adds lever savings up to exactly current minus optimized (no double counting)", () => {
-    // beta-large, frontier, chat: no switch -> routing 30% to beta-mid, then caching, then batch.
+    // beta-large, frontier, code: no switch -> routing 30% to beta-mid, then caching, then batch.
     //   routing:  17.5 -> 0.7*17.5 + 0.3*7 = 14.35                              saving 3.15
     //   caching:  beta-large 700 req x (5000+450+625 + 7500)/1e6 = 9.5025
     //             beta-mid   300 req x (2000+180+250 + 3000)/1e6 = 1.629
@@ -138,6 +164,7 @@ describe("calculateLine", () => {
     const allLevers = calculateLine(
       line({
         modelId: "beta-large",
+        taskType: "code",
         qualityRequirement: "must_stay_frontier",
         repeatedPrefixShare: 0.5,
         deferrableShare: 0.5,
@@ -254,12 +281,12 @@ describe("calculateLine", () => {
     const withLegacy = [...catalog, oldAndCheap];
     expect(calculateLine(line(), withLegacy).recommendedModelId).toBe("gamma-mid");
 
-    // Only OpenAI models: alpha-large is the cheapest frontier one, so routing applies.
+    // alpha-old would be the cheapest target, but routing must skip it too.
     const routed = calculateLine(
       line({ qualityRequirement: "must_stay_frontier" }),
-      [alphaLarge, alphaSmall, oldAndCheap],
+      [alphaLarge, gammaMid, oldAndCheap],
     );
-    expect(routed.routedModelId).toBe("alpha-small");
+    expect(routed.routedModelId).toBe("gamma-mid");
 
     // A legacy model still works as the user's current model.
     const current = calculateLine(line({ modelId: "alpha-old" }), withLegacy);
