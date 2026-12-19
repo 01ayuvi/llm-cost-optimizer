@@ -12,6 +12,7 @@
 //                   the cheapest model that is at least good enough for the task.
 //                   Other requirements already moved ALL traffic to the cheapest
 //                   model they accept, so there is nothing left to route.
+//                   Skipped when the final cost would not be lower.
 //   c) caching    - priced with the CHOSEN model(s), never the old one.
 //   d) batch      - discount on the deferrable share of whatever cost is left.
 //   e) Meterline  - flat discount on the final cost, reported separately.
@@ -206,6 +207,19 @@ function assertValidLine(line: WorkloadLine): void {
   }
 }
 
+/** Cost of a traffic split at list price, then with caching, then with batch on top. */
+function costsAfterRouting(slices: Slice[], line: WorkloadLine) {
+  const afterRouting = monthlyCost(slices, line, NO_LEVERS);
+  const withCaching = monthlyCost(slices, line, { caching: true, batch: false });
+  // Keep caching only if it lowers cost: a high cache-write price can make it a loss.
+  const useCaching = withCaching < afterRouting;
+  return {
+    afterRouting,
+    afterCaching: useCaching ? withCaching : afterRouting,
+    afterBatch: monthlyCost(slices, line, { caching: useCaching, batch: true }),
+  };
+}
+
 export function calculateLine(line: WorkloadLine, catalog: Model[]): LineResult {
   assertValidLine(line);
   const current = catalog.find((m) => m.id === line.modelId);
@@ -217,26 +231,27 @@ export function calculateLine(line: WorkloadLine, catalog: Model[]): LineResult 
 
   // a) Downgrade
   const chosen = pickDowngrade(current, line, catalog);
-  let slices: Slice[] = [{ model: chosen, requests }];
-  const afterDowngrade = monthlyCost(slices, line, NO_LEVERS);
+  const unrouted: Slice[] = [{ model: chosen, requests }];
+  const afterDowngrade = monthlyCost(unrouted, line, NO_LEVERS);
 
-  // b) Routing, only for "must stay frontier"; the rest stays on the chosen model
-  const routedTo = pickRoutingTarget(chosen, line, catalog);
+  // b) Routing, only for "must stay frontier"; the rest stays on the chosen model.
+  // c) + d) Caching and batch, priced on the slices' own (chosen) models.
+  let costs = costsAfterRouting(unrouted, line);
+  let routedTo = pickRoutingTarget(chosen, line, catalog);
   if (routedTo) {
-    slices = [
-      { model: chosen, requests: requests * (1 - ROUTING_SHARE) },
-      { model: routedTo, requests: requests * ROUTING_SHARE },
-    ];
+    const routed = costsAfterRouting(
+      [
+        { model: chosen, requests: requests * (1 - ROUTING_SHARE) },
+        { model: routedTo, requests: requests * ROUTING_SHARE },
+      ],
+      line,
+    );
+    // The target is cheaper at list price, but caching or batch can save more on
+    // the chosen model. Compare FINAL costs and skip routing if it does not help.
+    if (routed.afterBatch < costs.afterBatch) costs = routed;
+    else routedTo = null;
   }
-  const afterRouting = monthlyCost(slices, line, NO_LEVERS);
-
-  // c) Caching, priced on the slices' own (chosen) models; kept only if it lowers cost
-  const withCaching = monthlyCost(slices, line, { caching: true, batch: false });
-  const useCaching = withCaching < afterRouting;
-  const afterCaching = useCaching ? withCaching : afterRouting;
-
-  // d) Batch on the deferrable share of what is left
-  const afterBatch = monthlyCost(slices, line, { caching: useCaching, batch: true });
+  const { afterRouting, afterCaching, afterBatch } = costs;
 
   // e) Meterline committed capacity, on top of the optimized cost
   const meterlineSaving = afterBatch * METERLINE_DISCOUNT;

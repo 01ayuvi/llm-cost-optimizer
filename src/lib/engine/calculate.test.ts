@@ -133,6 +133,30 @@ describe("calculateLine", () => {
     }
   });
 
+  it("skips routing when it would not lower the final cost", () => {
+    // theta costs a little less than beta-large at list price, but has no caching.
+    const noCache: Model = {
+      id: "theta-mid", provider: "mistral", tier: tiers("good_enough"),
+      inputPrice: 4, outputPrice: 12, cacheReadPrice: null, cacheWritePrice: null, batchDiscount: 0,
+    };
+    const run = (repeatedPrefixShare: number) =>
+      calculateLine(
+        line({ modelId: "beta-large", qualityRequirement: "must_stay_frontier", repeatedPrefixShare }),
+        [betaLarge, noCache],
+      );
+
+    // Nothing repeats: theta costs $14 against $17.5, so routing helps.
+    expect(run(0).routedModelId).toBe("theta-mid");
+
+    // All input repeats. Per request on beta-large with caching:
+    //   (1800*0.5 + 200*6.25 + 500*15) / 1e6 = $0.00965 -> $9.65 for 1,000 requests.
+    // theta still costs $14, so routing 30% there would raise the bill.
+    const skipped = run(1);
+    expect(skipped.routedModelId).toBeNull();
+    expect(skipped.savings.routing).toBe(0);
+    expect(skipped.optimizedMonthlyCost).toBeCloseTo(9.65, 10);
+  });
+
   it("prices caching with the new model, not the old one", () => {
     // Code + good enough -> moves from alpha-large to beta-mid. Prefix = 1,000 tokens.
     // beta-mid saving per request: 1000*2 - (1000*0.9*0.2 + 1000*0.1*2.5) = 1570

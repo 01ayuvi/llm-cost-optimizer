@@ -23,6 +23,8 @@ are. The rules:
   step has already moved all traffic to the cheapest model they accept.
 - **Where to:** the cheapest model, from any provider, that is at least `good_enough` for
   that task. It must also cost less than the line's main model.
+- **Only if it helps:** routing is skipped when the final cost, after caching and batch,
+  would not be lower. A cheaper model without caching can otherwise cost more.
 - **How much:** 30% of requests (`ROUTING_SHARE`), an assumption we keep low on purpose.
 
 A line can get both a downgrade and routing: first it moves to a cheaper frontier model,

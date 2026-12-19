@@ -12,6 +12,7 @@ const TASKS: Record<TaskType, string> = {
   rag: "RAG / Q&A",
   agentic: "Agentic / multi-step",
 };
+const REQUIREMENTS: QualityRequirement[] = ["must_stay_frontier", "good_enough", "cheapest_that_works"];
 const TASK_TYPES = Object.keys(TASKS) as TaskType[];
 
 describe("MODELS", () => {
@@ -132,5 +133,39 @@ describe("quality tiers", () => {
     }
     // Guard against passing only because nothing was ever recommended.
     expect(switches).toBeGreaterThan(0);
+  });
+});
+
+describe("lever savings on the real catalog", () => {
+  it("are never negative, and routing never raises the final cost", () => {
+    for (const { id: modelId } of MODELS) {
+      for (const taskType of TASK_TYPES) {
+        for (const qualityRequirement of REQUIREMENTS) {
+          for (const avgInputTokens of [100, 2000, 300_000]) {
+            for (const share of [0, 0.5, 1]) {
+              const line = {
+                modelId, taskType, qualityRequirement, avgInputTokens,
+                requestsPerMonth: 1000,
+                avgOutputTokens: 200,
+                repeatedPrefixShare: share,
+                deferrableShare: share,
+              };
+              const result = calculateLine(line, MODELS);
+              const label = JSON.stringify(line);
+              // Tolerance: adding decimals can leave an error around 1e-16.
+              expect(Math.min(...Object.values(result.savings)), label).toBeGreaterThanOrEqual(-1e-9);
+
+              if (result.routedModelId === null) continue;
+              // Same line with only the main model available, so it cannot route.
+              const unrouted = calculateLine(
+                { ...line, modelId: result.recommendedModelId },
+                MODELS.filter((m) => m.id === result.recommendedModelId),
+              );
+              expect(result.optimizedMonthlyCost, label).toBeLessThan(unrouted.optimizedMonthlyCost);
+            }
+          }
+        }
+      }
+    }
   });
 });
