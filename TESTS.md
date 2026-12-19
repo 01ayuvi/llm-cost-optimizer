@@ -1,6 +1,6 @@
 # Tests
 
-67 automated tests in 7 files, written with [Vitest](https://vitest.dev). They need no API
+71 automated tests in 8 files, written with [Vitest](https://vitest.dev). They need no API
 keys and no internet: the AI, the database and the email service are replaced with fakes.
 
 ## How to run them
@@ -30,6 +30,7 @@ GitHub Actions runs lint, the type check and `npm test` on every push to `main`
 | `src/lib/report.test.ts` | 12 | Totals, reasons and warnings on the results page |
 | `src/lib/workload-form.test.ts` | 4 | The manual form and its saved copy in the browser |
 | `src/lib/server/client-ip.test.ts` | 3 | Hashing visitor addresses for the rate limit |
+| `src/proxy.test.ts` | 4 | Links to missing reports get a real 404 page |
 
 ## 1. Cost engine (18 tests)
 
@@ -212,6 +213,19 @@ Run: `npx vitest run src/lib/server/client-ip.test.ts`
 | `never contains the IP, and changes with the secret` | Addresses are never stored in readable form |
 | `treats one IPv6 network as one visitor` | Switching address inside one network does not avoid the limit |
 | `reads the first address in the header` | Which address is used |
+
+## 11. Missing reports (4 tests)
+
+Run: `npx vitest run src/proxy.test.ts`
+
+### `src/proxy.test.ts`
+
+| Test | What it covers |
+|---|---|
+| `sends a link to a missing report to the 404 page` | The visitor gets the page that always answers with status 404 |
+| `lets a saved report through` | Real reports still open |
+| `does not call a report missing when the database is down` | A short outage must not look like a deleted report |
+| `runs only for report pages` | The check does not slow down the rest of the site |
 
 ## What is not covered
 

@@ -58,7 +58,7 @@ Never commit them. They are only read on the server.
 ### Run the tests
 
 ```bash
-npm test             # all 67 tests, no keys needed
+npm test             # all 71 tests, no keys needed
 npm run lint
 npm run typecheck
 ```
@@ -90,9 +90,6 @@ TODO
 - **Very long prompts are priced on the average.** Some models cost more per token above a certain
   prompt length. We compare your average prompt length with that limit, so a workload that
   mixes short and very long prompts is an estimate.
-- **A missing report returns status 200, not 404.** The page says the report was not found and
-  tells search engines not to index it. Next.js starts sending the page before the database
-  answers, so it is too late to change the status.
 
 ## Documents
 

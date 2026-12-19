@@ -38,6 +38,18 @@ export async function findReport(slug: string) {
   return data as { id: string; workload: WorkloadLine[] } | null;
 }
 
+/** Is there a report with this slug? Asks for the id only, so it is quick. */
+export async function reportExists(slug: string): Promise<boolean> {
+  if (!SLUG_PATTERN.test(slug)) return false;
+  const { data, error } = await database()
+    .from("reports")
+    .select("id")
+    .eq("slug", slug)
+    .maybeSingle();
+  check("check report", error);
+  return data !== null;
+}
+
 /**
  * The report for a public page, or null if there is none. Reads the reports table only;
  * emails and companies are in "leads". cache() makes the page and its meta tags share

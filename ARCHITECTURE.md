@@ -268,6 +268,10 @@ flowchart TD
   unexpected is dropped. A test covers the last one.
 - **The link is the only protection.** The slug is 96 random bits, so nobody can guess it, but
   anyone who has the link can open the report. Search engines are told not to list it.
+- **A missing report is a real 404.** Next.js sends status 200 with the first part of a page,
+  before the database answers. So `src/proxy.ts` checks the link first and sends missing ones to
+  a page that is always a 404. The cost is one small extra database read per visit. If the
+  database is down, it lets the visitor through to the normal error message.
 - **A saved report is a snapshot.** It keeps its numbers and shows the date prices were checked,
   so a shared link does not change when prices do.
 - **The email has nothing the visitor typed.** Anyone can enter anyone's address, so otherwise
