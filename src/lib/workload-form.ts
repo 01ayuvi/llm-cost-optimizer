@@ -18,7 +18,22 @@ export interface FormLine {
   prefixPercent: number;
   /** 0 to 100. */
   deferrablePercent: number;
+  /** Fields the AI intake guessed. They get a badge until the user edits them. */
+  inferred?: InferrableField[];
 }
+
+const INFERRABLE_FIELDS = [
+  "modelId",
+  "requests",
+  "inputTokens",
+  "outputTokens",
+  "taskType",
+  "quality",
+  "prefixPercent",
+  "deferrablePercent",
+] as const;
+
+export type InferrableField = (typeof INFERRABLE_FIELDS)[number];
 
 export interface FormState {
   lines: FormLine[];
@@ -28,7 +43,7 @@ export interface FormState {
 
 export const MAX_LINES = 10;
 
-const DEFAULT_LINE: Omit<FormLine, "id"> = {
+const DEFAULT_LINE: Omit<FormLine, "id" | "inferred"> = {
   modelId: "gpt-5.5",
   requests: "40,000",
   inputTokens: "2,500",
@@ -61,7 +76,8 @@ export function parseNumber(text: string): number | null {
 export type NumberField = "requests" | "inputTokens" | "outputTokens";
 export type LineErrors = Partial<Record<NumberField, string>>;
 
-const LIMITS: Record<NumberField, { min: number; max: number }> = {
+/** Allowed range for each number. The AI intake is held to the same limits. */
+export const LIMITS: Record<NumberField, { min: number; max: number }> = {
   requests: { min: 1, max: 10_000_000_000 },
   inputTokens: { min: 1, max: 2_000_000 },
   outputTokens: { min: 0, max: 1_000_000 },
@@ -77,6 +93,12 @@ export function validateLine(line: FormLine): LineErrors {
     }
   }
   return errors;
+}
+
+/** Apply the user's edit. A field they have edited is no longer a guess. */
+export function editLine(line: FormLine, changes: Partial<FormLine>): FormLine {
+  const inferred = line.inferred?.filter((field) => !(field in changes));
+  return { ...line, ...changes, ...(inferred && { inferred }) };
 }
 
 /** Form line -> engine line. Returns null when a field is invalid. */
@@ -96,7 +118,7 @@ export function toWorkloadLine(line: FormLine): WorkloadLine | null {
 
 const isPercent = (v: unknown) => typeof v === "number" && v >= 0 && v <= 100;
 
-function isFormLine(value: unknown): value is FormLine {
+export function isFormLine(value: unknown): value is FormLine {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
@@ -109,7 +131,9 @@ function isFormLine(value: unknown): value is FormLine {
     typeof v.quality === "string" &&
     Object.hasOwn(QUALITY_LABELS, v.quality) &&
     isPercent(v.prefixPercent) &&
-    isPercent(v.deferrablePercent)
+    isPercent(v.deferrablePercent) &&
+    (v.inferred === undefined ||
+      (Array.isArray(v.inferred) && v.inferred.every((f) => INFERRABLE_FIELDS.includes(f))))
   );
 }
 
