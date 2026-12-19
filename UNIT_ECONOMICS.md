@@ -58,3 +58,11 @@ discount) = $6,400/month = **$76,800/year per customer → ~13 customers**.
   3. The tool stays visible after launch: model retirements and price changes create
      repeat "moments" (GTM.md triggers).
   4. Average customer spend holds near $8k/month; customers half that size need 2× the volume.
+
+## Biggest risks in these numbers
+- **The $8,000 post-optimisation bill is the riskiest number.** Rightsize often shows very
+  large cuts, so many customers could end up well below $8,000 after optimising.
+- **Churn before month 18.** With 70% renewal, some early customers leave before then. We
+  would need to sign ~14–15 customers (~3,200 reports), not 13.
+- **The 20% close rate.** GTM.md expects 8 call requests but only 2 qualified conversations
+  in week 1. Closing 20% of all calls means winning 1.6 of those 2.
