@@ -63,3 +63,34 @@ Reason: Hadn't opened the brief because I had exams.
   (MODEL_TIERS.md).
 - Build the workload form and results page.
 - Add an honest "don't switch" verdict and a migration-cost line, based on the interviews.
+
+## Day 5 -- 2026-12-19
+**Hours worked:** 9
+**Shipped today:**
+- Wrote up three customer conversations (CUSTOMER_CONVERSATIONS.md).
+- Rated 18 models on 6 task types, with a source for every placement (MODEL_TIERS.md).
+- Added a "not suitable" floor, so "cheapest that works" never picks a model that fails
+  the task. Routing now follows the tiers: only "must stay frontier" lines are routed,
+  to a model that is at least good enough.
+- Fixed a bug where routing or switching models could raise the bill. One switch took it
+  from $0.74 to $2.03. The engine now compares final costs, after caching and batch.
+- Built the workload form (saved across reloads) and the results page: savings chart,
+  top 3 models per line, risk warnings, migration cost with payback time, and a visible
+  assumptions panel.
+- Deployed to Vercel. Lighthouse mobile: Performance 98, Accessibility 100,
+  Best Practices 100, SEO 91.
+- Named the app Rightsize.
+
+**Learned:** Quality tiers need cut-offs set before you look at models, or you end up bending the rules for each one.
+Leaderboards don't test classification or summarisation directly, so some tier placements have to be judgment calls, and it's better to say so openly.
+
+**Stuck on:** A commit silently failed because git rejected the public folder, so the
+homepage wasn't pushed. Claude Code caught it by checking a clean build; I learned to
+check GitHub after every push instead of trusting "done".
+
+**Tomorrow:**
+- AI plain-English intake.
+- Supabase + Resend email.
+- Shareable report URL with OG image.
+- Rate limits and spend cap.
+- Business docs.
