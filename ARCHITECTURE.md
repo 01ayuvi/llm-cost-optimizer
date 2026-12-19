@@ -42,7 +42,8 @@ Trade-off: routing can add a second provider, which means another API to set up 
 ## Results page notes
 
 - **Where the work happens:** the form and the cost engine run in the browser, so results
-  are instant and the numbers never leave the user's machine at this stage.
+  are instant and the numbers never leave the user's machine at this stage. The one
+  exception is the plain-English box, whose text goes to our server and then to Google.
 - **Layers:** `src/lib/engine` does the maths, `src/lib/report.ts` turns it into sentences,
   warnings and totals, and `src/components` only displays it. The first two have no React in
   them, so they can be tested directly.
@@ -53,3 +54,61 @@ Trade-off: routing can add a second provider, which means another API to set up 
   5% of the bill as already efficient, unless it is over $1,000 a month.
 - **No false comfort:** if a model in use is rated below the quality the user asked for, the
   page never says the setup is efficient, even when there is nothing to save.
+
+## Plain-English intake
+
+```mermaid
+flowchart TD
+  A[Visitor's description] --> B{Right length?}
+  B -->|yes| C{Under 10 tries this hour?}
+  C -->|yes| D{Room under today's $2?}
+  D -->|yes: set money aside| E[Gemini, 8 seconds at most]
+  E --> F[Record the real cost]
+  F --> G{Passes the Zod schema?}
+  G -->|yes| H[Form filled in, guesses marked]
+  H --> I[Visitor checks and edits]
+  I --> J[Cost engine, no LLM]
+  B -->|no| M[Friendly message + manual form]
+  C -->|no| M
+  D -->|no| M
+  E -->|error, busy or too slow| M
+  G -->|no| M
+  M --> J
+```
+
+The manual form is always on the page, so every failure ends with a tool that still works.
+With no Gemini or database key, the app runs normally and only the plain-English box is off.
+
+## Abuse protection
+
+| Protection | Value | What the visitor sees |
+|---|---|---|
+| Longest description | 2,000 characters, checked on the server | A message asking for a shorter text |
+| Visitor limit, intake | 10 an hour | Use the form, or come back later |
+| Visitor limit, lead form (ready, not used yet) | 5 an hour | |
+| Daily spend cap | $2 a day (UTC) | AI is back at midnight UTC; the form works as normal |
+
+**IP addresses are never stored.** We store a keyed hash (HMAC-SHA256, keyed with the
+database secret) and delete it after about a day. A plain hash would not be enough: there are
+few enough IPv4 addresses to hash them all and look for a match.
+
+**If the database is down, the AI is off.** We cannot check the limits, so we do not spend.
+
+### Why the cap is $2 when the rule is $5
+
+- **Any 24 hours stays under $5.** Our cap resets at midnight UTC. Someone could spend $2 just
+  before midnight and $2 just after. That is $4, still under $5. A $3 cap would allow $6.
+- **We count the money before the call, not after.** Each call first sets aside the most it
+  could cost (about $0.006), and the real cost (about $0.0006) replaces it afterwards. The
+  check and the update are one step in the database, so many calls at once cannot slip past.
+- **Failed calls keep the full amount.** Google may still charge for them, so we count high.
+- **There is room for mistakes.** The cost is our estimate from token counts and list prices.
+
+$2 pays for roughly 3,000 typical calls a day. The cap only covers calls made by this app, so
+the key must not be used anywhere else.
+
+## Database
+
+Supabase (Postgres). The tables are in `supabase/migrations`. Only our server can reach them:
+Row Level Security is on with no policies, and the public roles have no permissions at all.
+Emails live in `leads`, apart from `reports`, so a public report page never loads them.
