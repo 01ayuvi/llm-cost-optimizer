@@ -65,7 +65,7 @@ Reason: Hadn't opened the brief because I had exams.
 - Add an honest "don't switch" verdict and a migration-cost line, based on the interviews.
 
 ## Day 5 -- 2026-12-19
-**Hours worked:** 9
+**Hours worked:** 13
 **Shipped today:**
 - Wrote up three customer conversations (CUSTOMER_CONVERSATIONS.md).
 - Rated 18 models on 6 task types, with a source for every placement (MODEL_TIERS.md).
@@ -80,13 +80,20 @@ Reason: Hadn't opened the brief because I had exams.
 - Deployed to Vercel. Lighthouse mobile: Performance 98, Accessibility 100,
   Best Practices 100, SEO 91.
 - Named the app Rightsize.
+- Added the AI plain-English intake: Gemini fills in the form, guesses are marked, and the
+  manual form still works if the AI fails.
+- Set up the Supabase database. Only the server can read or write it.
+- Added abuse protection on the intake: 10 tries an hour per visitor, 2,000 characters at
+  most, and a $2 daily AI spend cap.
+- Fixed the results page after checking the live site: scrolling no longer moves the sliders,
+  each workload shows its inputs, and models being shut down get a warning.
 
 **Learned:** Quality tiers need cut-offs set before you look at models, or you end up bending the rules for each one.
 Leaderboards don't test classification or summarisation directly, so some tier placements have to be judgment calls, and it's better to say so openly.
 
 **Stuck on:** A commit silently failed because git rejected the public folder, so the
-homepage wasn't pushed. Claude Code caught it by checking a clean build; I learned to
-check GitHub after every push instead of trusting "done".
+homepage wasn't pushed. Claude Code caught it because git status showed the homepage files
+were still uncommitted; I learned to check GitHub after every push instead of trusting "done".
 
 **Tomorrow:**
 - AI plain-English intake.
@@ -94,3 +101,34 @@ check GitHub after every push instead of trusting "done".
 - Shareable report URL with OG image.
 - Rate limits and spend cap.
 - Business docs.
+
+## Day 6 -- 2026-12-20
+**Hours worked:** 12
+**Shipped today:**
+- Added lead capture: save a report, ask for a call, or sign up for price alerts. Each one
+  is stored in Supabase and the report link is emailed with Resend.
+- Added a public page for each saved report, with share buttons and a preview image showing
+  the savings. It never shows the email or company.
+- Fixed missing reports so they return a real 404 page, with 4 new tests (71 in total).
+- Wrote the business docs: landing copy, go-to-market plan, unit economics and metrics.
+- Wrote the engineering docs: TESTS.md, the full ARCHITECTURE.md, and the README with
+  5 decisions.
+- Wrote the retrospective.
+
+**Learned:**
+- Docs have to agree with each other. Reviewers cross-check numbers between GTM, unit
+  economics and the customer conversations, and Claude Code caught three mismatches.
+- Next.js streams pages, so it sends "200 OK" before it knows a report is missing. A
+  real 404 needs a check before the page renders.
+- Writing the unit economics showed my riskiest assumption is the customer's bill after
+  optimisation, not the conversion rate.
+
+**Stuck on:** Lighthouse Performance dropped from 98 to 79 after adding lead capture and
+sharing; fixing it by lazy-loading what isn't needed on the first screen.
+
+**Tomorrow:**
+- Add screenshots to the README.
+- Record the demo video.
+- Re-check Lighthouse on the live site.
+- Final check of all required files.
+- Submit.
