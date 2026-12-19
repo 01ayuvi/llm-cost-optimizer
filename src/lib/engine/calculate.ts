@@ -46,7 +46,12 @@ export const CACHE_HIT_RATE = 0.9;
 export const METERLINE_DISCOUNT = 0.2;
 
 /** Higher number = better quality, so tiers can be compared with >=. */
-const TIER_RANK: Record<QualityTier, number> = { budget: 1, good_enough: 2, frontier: 3 };
+const TIER_RANK: Record<QualityTier, number> = {
+  not_suitable: 0, // below every MIN_TIER, so no requirement ever accepts it
+  budget: 1,
+  good_enough: 2,
+  frontier: 3,
+};
 
 /** The lowest tier each requirement accepts. */
 const MIN_TIER: Record<QualityRequirement, QualityTier> = {

@@ -22,9 +22,10 @@ export type TaskType =
 
 /**
  * How good a model is at one task type. Each tier matches the quality
- * requirement it satisfies. Placements are justified in MODEL_TIERS.md.
+ * requirement it satisfies. "not_suitable" satisfies none: the model fails the
+ * task, so it is never recommended for it. Placements are justified in MODEL_TIERS.md.
  */
-export type QualityTier = "frontier" | "good_enough" | "budget";
+export type QualityTier = "frontier" | "good_enough" | "budget" | "not_suitable";
 
 /** What the user tells us they need for a workload line. */
 export type QualityRequirement =

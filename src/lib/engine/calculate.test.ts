@@ -96,6 +96,17 @@ describe("calculateLine", () => {
     expect(onCheapest.savings.downgrade).toBe(0);
   });
 
+  it("never picks a not-suitable model, even for cheapest that works", () => {
+    const cannotCode = { ...alphaSmall, tier: tiers("budget", { code: "not_suitable" }) };
+    const models = [alphaLarge, betaMid, gammaMid, cannotCode];
+    const run = (taskType: TaskType) =>
+      calculateLine(line({ taskType, qualityRequirement: "cheapest_that_works" }), models);
+
+    // alpha-small is the cheapest overall. It wins at chat, but is skipped at code.
+    expect(run("chat").recommendedModelId).toBe("alpha-small");
+    expect(run("code").recommendedModelId).toBe("gamma-mid");
+  });
+
   it("prices caching with the new model, not the old one", () => {
     // Code + good enough -> moves from alpha-large to beta-mid. Prefix = 1,000 tokens.
     // beta-mid saving per request: 1000*2 - (1000*0.9*0.2 + 1000*0.1*2.5) = 1570

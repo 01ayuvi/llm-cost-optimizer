@@ -88,7 +88,8 @@ describe("quality tiers", () => {
   });
 
   it("never lets a line recommend a model below its quality requirement", () => {
-    const allowed: Record<Exclude<QualityRequirement, "cheapest_that_works">, string[]> = {
+    const allowed: Record<QualityRequirement, string[]> = {
+      cheapest_that_works: ["budget", "good_enough", "frontier"], // not "not_suitable"
       good_enough: ["good_enough", "frontier"],
       must_stay_frontier: ["frontier"],
     };
@@ -97,7 +98,7 @@ describe("quality tiers", () => {
     // Try every current model on every task with the real catalog.
     for (const current of MODELS) {
       for (const taskType of TASK_TYPES) {
-        for (const requirement of ["good_enough", "must_stay_frontier"] as const) {
+        for (const requirement of Object.keys(allowed) as QualityRequirement[]) {
           const { recommendedModelId } = calculateLine(
             {
               modelId: current.id,

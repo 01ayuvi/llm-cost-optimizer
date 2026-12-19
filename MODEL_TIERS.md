@@ -8,6 +8,7 @@ tiers match the three quality options a user can pick:
 | frontier | "Must stay frontier", and everything below |
 | good enough | "Good enough is fine", and "cheapest that works" |
 | budget | "Cheapest that works" only |
+| not suitable | Nothing: the engine never recommends it for that task |
 
 Older models marked `legacy` in the engine have no tier, because the engine never
 recommends them. The engine's copy of these tiers is in `src/lib/engine/models.ts`,
@@ -43,13 +44,20 @@ independently and shows every model's score on its
 
 - frontier: at least 80% of the best score any model has reached
 - good enough: at least 50% of the best score
-- budget: everything else
+- budget: at least 10% of the best score
+- not suitable: below 10% of the best score
 
 Code and agentic work need a pass on two benchmarks, because mistakes there are the
-most expensive. The weaker result decides the tier.
+most expensive. The weaker result decides the tier,
+so failing one test is enough to make a model not suitable.
+
+The 10% floor sits in a natural gap: the failing models reach 0% to 4% of the best score on
+their weakest test, and the next model up reaches 19%. Arena-based tasks have no floor,
+because every model here with its own Arena score is at least "good enough".
 
 **Fallbacks.** If a model is missing from the main source, we use an older or narrower
-benchmark and lower the result by one tier. If nothing covers it, we say "Judgment call".
+benchmark and lower the result by one tier. A budget result stays budget: missing data
+alone never makes a model "not suitable", only a score below the floor does. If nothing covers it, we say "Judgment call".
 
 ## Chat
 
@@ -73,7 +81,7 @@ Source: Arena text, overall: people compare two anonymous answers and vote for t
 | moonshotai/Kimi-K3.1-Pro | good enough | Arena 1484 (low end 1477) | [Arena text](https://arena.ai/leaderboard/text) |
 | deepseek-ai/DeepSeek-V4.1-Flash-1017 | good enough | **Judgment call.** Not listed. Its predecessor DeepSeek-V4-Flash has 1436 (low end 1432) | [Arena text](https://arena.ai/leaderboard/text) |
 | mistral-small-4-0-26-03 | budget | **Judgment call.** Not listed. The older Mistral Small 3.2 has 1357, below the good-enough line | [Arena text](https://arena.ai/leaderboard/text) |
-| ministral-3-3b-25-12 | budget | **Judgment call.** Not listed. It is the smallest model here (3B parameters), and it scores low on every other test we use | [Artificial Analysis](https://artificialanalysis.ai/models/ministral-3-3b) |
+| ministral-3-3b-25-12 | budget | **Judgment call.** Not listed. It is the smallest model here (3B parameters), and it scores low on every other test we use. An older, larger Ministral 8B (2410) has 1238 | [Artificial Analysis](https://artificialanalysis.ai/models/ministral-3-3b), [Arena text](https://arena.ai/leaderboard/text) |
 | Qwen/Qwen3.5-9B | budget | **Judgment call.** Not listed. Its larger sibling Qwen3.5-35B-A3B has 1394, below the good-enough line | [Arena text](https://arena.ai/leaderboard/text) |
 
 ## Classification / extraction
@@ -143,13 +151,13 @@ Source: FrontierCode-AA 2.0 (would a maintainer merge the change?) and Terminal-
 | moonshotai/Kimi-K3.1-Pro | good enough | FrontierCode-AA 2.0 25.5% (52% of best); Terminal-Bench 4.1 68.2% (100% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | gpt-6-luna | budget | FrontierCode-AA 2.0 25.2% (51% of best); Terminal-Bench 4.1 12.6% (19% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | claude-haiku-5-5 | budget | FrontierCode-AA 2.0 34.9% (71% of best); Terminal-Bench 4.1 33.3% (49% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| gemini-3.5-flash-lite | budget | FrontierCode-AA 2.0 6.0% (12% of best); Terminal-Bench 4.1 1.0% (1% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | mistral-large-4-0 | budget | FrontierCode-AA 2.0 15.0% (30% of best); Terminal-Bench 4.1 24.7% (36% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| mistral-small-4-0-26-03 | budget | FrontierCode-AA 2.0 0.0% (0% of best); Terminal-Bench 4.1 0.0% (0% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| ministral-3-3b-25-12 | budget | Terminal-Bench 4.1 0.0% (0% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | deepseek-v4-pro | budget | FrontierCode-AA 2.0 17.1% (35% of best); Terminal-Bench 4.1 14.1% (21% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | deepseek-ai/DeepSeek-V4.1-Flash-1017 | budget | FrontierCode-AA 2.0 28.2% (57% of best); Terminal-Bench 4.1 32.3% (47% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| Qwen/Qwen3.5-9B | budget | Terminal-Bench 4.1 0.5% (1% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| gemini-3.5-flash-lite | not suitable | FrontierCode-AA 2.0 6.0% (12% of best); Terminal-Bench 4.1 1.0% (1% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| mistral-small-4-0-26-03 | not suitable | FrontierCode-AA 2.0 0.0% (0% of best); Terminal-Bench 4.1 0.0% (0% of best) | [FrontierCode-AA 2.0](https://artificialanalysis.ai/evaluations/frontiercode-2-0), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| ministral-3-3b-25-12 | not suitable | Terminal-Bench 4.1 0.0% (0% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| Qwen/Qwen3.5-9B | not suitable | Terminal-Bench 4.1 0.5% (1% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 
 ## RAG / Q&A
 
@@ -172,9 +180,9 @@ Source: GDP.pdf v1.1: questions over long professional PDFs, scored only if ever
 | deepseek-flash | good enough | GDP.pdf v1.1 38.8% (77% of best) | [GDP.pdf v1.1](https://artificialanalysis.ai/evaluations/gdp-pdf) |
 | deepseek-ai/DeepSeek-V4.1-Flash-1017 | good enough | GDP.pdf v1.1 34.6% (68% of best) | [GDP.pdf v1.1](https://artificialanalysis.ai/evaluations/gdp-pdf) |
 | gemini-3.5-flash-lite | budget | Fallback: MLCR-AA 10.6% (24% of best) | [MLCR-AA](https://artificialanalysis.ai/evaluations/mlcr-aa) |
-| mistral-small-4-0-26-03 | budget | Fallback: MLCR-AA 1.7% (4% of best) | [MLCR-AA](https://artificialanalysis.ai/evaluations/mlcr-aa) |
-| ministral-3-3b-25-12 | budget | Fallback: MLCR-AA 0.0% (0% of best) | [MLCR-AA](https://artificialanalysis.ai/evaluations/mlcr-aa) |
 | Qwen/Qwen3.5-9B | budget | Fallback: AA-LCR v1.1 70.0% (79% of best), lowered one tier | [AA-LCR v1.1](https://artificialanalysis.ai/evaluations/artificial-analysis-long-context-reasoning) |
+| mistral-small-4-0-26-03 | not suitable | Fallback: MLCR-AA 1.7% (4% of best) | [MLCR-AA](https://artificialanalysis.ai/evaluations/mlcr-aa) |
+| ministral-3-3b-25-12 | not suitable | Fallback: MLCR-AA 0.0% (0% of best) | [MLCR-AA](https://artificialanalysis.ai/evaluations/mlcr-aa) |
 
 ## Agentic / multi-step
 
@@ -193,17 +201,17 @@ Source: AutomationBench-AA (multi-step work across business apps; breaking a rul
 | deepseek-flash | good enough | AutomationBench-AA 75.8% (85% of best); Terminal-Bench 4.1 53.0% (78% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | gpt-6-luna | budget | AutomationBench-AA 45.9% (51% of best); Terminal-Bench 4.1 12.6% (19% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | claude-haiku-5-5 | budget | AutomationBench-AA 45.9% (51% of best); Terminal-Bench 4.1 33.3% (49% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| gemini-3.5-flash-lite | budget | AutomationBench-AA 34.1% (38% of best); Terminal-Bench 4.1 1.0% (1% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | mistral-large-4-0 | budget | AutomationBench-AA 58.8% (66% of best); Terminal-Bench 4.1 24.7% (36% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| mistral-small-4-0-26-03 | budget | AutomationBench-AA 0.6% (1% of best); Terminal-Bench 4.1 0.0% (0% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| ministral-3-3b-25-12 | budget | Terminal-Bench 4.1 0.0% (0% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | deepseek-v4-pro | budget | AutomationBench-AA 52.7% (59% of best); Terminal-Bench 4.1 14.1% (21% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 | deepseek-ai/DeepSeek-V4.1-Flash-1017 | budget | AutomationBench-AA 73.5% (82% of best); Terminal-Bench 4.1 32.3% (47% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
-| Qwen/Qwen3.5-9B | budget | Terminal-Bench 4.1 0.5% (1% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| gemini-3.5-flash-lite | not suitable | AutomationBench-AA 34.1% (38% of best); Terminal-Bench 4.1 1.0% (1% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| mistral-small-4-0-26-03 | not suitable | AutomationBench-AA 0.6% (1% of best); Terminal-Bench 4.1 0.0% (0% of best) | [AutomationBench-AA](https://artificialanalysis.ai/evaluations/automationbench-aa), [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| ministral-3-3b-25-12 | not suitable | Terminal-Bench 4.1 0.0% (0% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
+| Qwen/Qwen3.5-9B | not suitable | Terminal-Bench 4.1 0.5% (1% of best); other test not published | [Terminal-Bench 4.1](https://artificialanalysis.ai/evaluations/terminalbench-4-1) |
 
 ## Where we used judgment
 
-**The cut-offs.** 60% / 70% and 80% / 50% are our choice, not an industry standard.
+**The cut-offs.** 60% / 70% and 80% / 50% / 10% are our choice, not an industry standard.
 We kept them the same for every model instead of adjusting them case by case.
 
 **Stand-in benchmarks.** No current public leaderboard measures classification or
@@ -257,9 +265,14 @@ margin of error.
 - Qwen/Qwen3.5-9B on summarisation: 78.9% of the best AA-LCR v1.1 score (line: 80%)
 - Qwen/Qwen3.5-9B on rag: 78.9% of the best AA-LCR v1.1 score (line: 80%)
 
-**"Budget" does not mean "works".** Every model gets a tier, so budget includes models
-that fail a task completely. ministral-3-3b-25-12 and mistral-small-4-0-26-03 scored 0% on
-Terminal-Bench 4.1, and Qwen/Qwen3.5-9B scored 0.5%. Test them before using them for code or agents.
+**"Budget" is still a risk.** It means "not ruled out", not "good". The weakest case is
+ministral-3-3b-25-12, which stays budget for chat, classification and summarisation on thin
+evidence: no chat score of its own, and 32% and 19% of the best score on the two fallback
+tests. Mistral does list text classification and data extraction as use cases on its
+[model card](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512). Test it first.
+
+**If you already use a model that is not suitable**, the engine does not suggest moving to a
+more expensive one. It only looks for savings, so it can leave you where you are.
 
 **Scores are best case.** We use each model's best published setting, which is often its
 highest reasoning effort. That uses more output tokens, so real quality at low effort, or
