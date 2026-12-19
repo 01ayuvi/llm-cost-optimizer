@@ -74,7 +74,42 @@ npm run typecheck
 
 ## Decisions
 
-TODO
+1. **Subtract the cost of switching from the savings.**
+   Two of the people I interviewed said switching models costs real engineering time:
+   prompt rewrites, retesting, security reviews. One rolled back a cheaper model after a
+   6-point accuracy drop. So the results page has an editable migration estimate (default
+   24 hours × $75), subtracts it from the first-year savings and shows payback time.
+   Trade-off: the big headline number is still before this cost, so people see a second,
+   smaller number below it, but it's one an engineering lead will believe.
+
+2. **Ask for numbers only, never prompts, logs or API keys.**
+   Everyone I spoke to would give an email but not their data, and one fintech lead
+   needs a 3-month security review for any vendor. So the tool works from models, volumes
+   and token counts, or a short description that the AI turns into those numbers.
+   Trade-off: we can't test real quality on the user's prompts (the live spot-check bonus
+   would need that), so we show risk notes and tell people to test before switching.
+
+3. **Routing only for "must stay frontier" workloads, and never below "good enough".**
+   Routing sends the easy requests, which we assume are 30% of traffic, to a cheaper model.
+   Other workloads are already covered by switching models, and sending traffic below the
+   user's quality need would break the tool's main promise. Routing also only applies when
+   it lowers the final cost. Trade-off: smaller savings on some workloads, but every number
+   is defensible.
+
+4. **Assume list prices for the current bill.**
+   We don't know if a user already caches, batches or has a negotiated discount, and
+   asking would make the form longer. So "today" is list price, and the Assumptions panel
+   says real savings will be lower if they already use these levers. Trade-off: savings
+   can be overstated for teams that are already efficient. We say so on the page instead
+   of hiding it.
+
+5. **Cap AI spend at $2/day, not the $5 the brief allows.**
+   Before each intake call, we set aside the most it could cost, and refuse the call if that
+   would pass the cap. The real cost, from token counts and our own prices, replaces it
+   afterwards. Estimates can be off, and the cap resets at midnight UTC, so someone could
+   spend $2 just before and $2 just after. That is $4, still under $5. When the cap is hit,
+   the AI box switches off until midnight UTC and the manual form keeps working.
+   Trade-off: on a busy launch day, some visitors won't get the plain-English box.
 
 ## Known limitations
 
