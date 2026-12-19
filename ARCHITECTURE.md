@@ -152,6 +152,9 @@ Trade-off: routing can add a second provider, which means another API to set up 
 - **Layers:** `src/lib/engine` does the maths, `src/lib/report.ts` turns it into sentences,
   warnings and totals, and `src/components` only displays it. The first two have no React in
   them, so they can be tested directly.
+- **Two downloads:** the first screen loads only the two forms. The cost engine, results, chart,
+  lead form and sharing are a second download. It starts when someone first scrolls, taps or
+  types, so it is normally ready before they ask for results.
 - **Saved form:** the form is kept in `localStorage`. Everything read back is checked, and the
   page still works when storage is blocked.
 - **Chart:** plain HTML and CSS, to avoid sending a chart library to phones.

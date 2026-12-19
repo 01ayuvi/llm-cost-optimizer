@@ -1,9 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { MODELS } from "@/lib/engine/models";
-import { buildReport } from "@/lib/report";
 import {
   editLine,
   MAX_LINES,
@@ -14,8 +12,17 @@ import {
 } from "@/lib/workload-form";
 import { updateForm, useFormState } from "./form-store";
 import { IntakeBox } from "./intake-box";
-import { Results } from "./results";
+import type { Results as ResultsComponent } from "./results";
 import { WorkloadLineFields } from "./workload-line";
+
+/**
+ * The results, with the cost engine, chart, lead form and sharing. Nobody needs them on the
+ * first screen, so they are a separate download. Calling this again reuses the first one.
+ */
+const loadResults = () => import("./results").then((module) => module.Results);
+
+/** The first sign that someone is using the page, well before they ask for results. */
+const FIRST_USE = ["pointerdown", "keydown", "focusin", "scroll"] as const;
 
 function setLines(change: (lines: FormLine[]) => FormLine[]) {
   updateForm((form) => ({ ...form, lines: change(form.lines) }));
@@ -26,23 +33,51 @@ export function Calculator() {
   // False until the first click on "Show my savings". After that, results and
   // error messages update live as the user edits.
   const [submitted, setSubmitted] = useState(false);
+  // Null until the results code has arrived.
+  const [Results, setResults] = useState<typeof ResultsComponent | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   // The lines the AI intake replaced, so the user can get them back.
   const [replaced, setReplaced] = useState<FormLine[] | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
 
+  // Fetch the results code early, so it is ready by the time the button is pressed.
+  useEffect(() => {
+    const stop = new AbortController();
+    const preload = () => {
+      stop.abort();
+      loadResults().catch(() => {}); // handleSubmit tries again and tells the user
+    };
+    for (const name of FIRST_USE) {
+      window.addEventListener(name, preload, { passive: true, signal: stop.signal });
+    }
+    return () => stop.abort();
+  }, []);
+
   const errors = form.lines.map(validateLine);
   const workload = form.lines.map(toWorkloadLine).filter((line) => line !== null);
   const allValid = workload.length === form.lines.length;
-  const report = submitted && allValid ? buildReport(workload, MODELS) : null;
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     // flushSync makes React update the page right now, so the element we want
     // to move to already exists on the next line.
-    flushSync(() => setSubmitted(true));
+    flushSync(() => {
+      setSubmitted(true);
+      setLoadFailed(false);
+    });
     if (allValid) {
+      if (!Results) {
+        try {
+          const loaded = await loadResults();
+          // The extra arrow: given a function, setState would call it instead of storing it.
+          flushSync(() => setResults(() => loaded));
+        } catch {
+          setLoadFailed(true);
+          return;
+        }
+      }
       resultsHeading.current?.focus({ preventScroll: true });
       resultsHeading.current?.scrollIntoView();
       return;
@@ -156,9 +191,16 @@ export function Calculator() {
           Fix the highlighted fields to see your results.
         </p>
       )}
-      {report && (
+      {submitted && allValid && !Results && (
+        <p role="status" className="mt-8 rounded-xl border border-line bg-surface p-4 font-medium">
+          {loadFailed
+            ? "We couldn't load your results. Check your connection and press the button again."
+            : "Working out your savings…"}
+        </p>
+      )}
+      {submitted && allValid && Results && (
         <Results
-          report={report}
+          workload={workload}
           headingRef={resultsHeading}
           migrationHours={form.migrationHours}
           hourlyRate={form.hourlyRate}

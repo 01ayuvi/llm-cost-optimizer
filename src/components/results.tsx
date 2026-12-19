@@ -1,9 +1,12 @@
 // The results page: headline numbers, levers, next step, each workload, assumptions.
+// calculator.tsx downloads this file only when it is needed, so keep it out of other imports.
 
 import { useState, type Ref } from "react";
+import { MODELS } from "@/lib/engine/models";
+import type { WorkloadLine } from "@/lib/engine/types";
 import { formatMoney, formatPayback } from "@/lib/format";
 import type { LeadIntent } from "@/lib/leads/messages";
-import { migrationPayback, type Migration, type Report } from "@/lib/report";
+import { buildReport, migrationPayback, type Migration, type Report } from "@/lib/report";
 import { parseNumber } from "@/lib/workload-form";
 import { Assumptions } from "./assumptions";
 import { NumberField } from "./fields";
@@ -19,7 +22,7 @@ interface MigrationInputs {
 }
 
 interface Props extends MigrationInputs {
-  report: Report;
+  workload: WorkloadLine[];
   headingRef: Ref<HTMLHeadingElement>;
   onMigrationChange: (changes: Partial<MigrationInputs>) => void;
 }
@@ -31,12 +34,13 @@ interface SentForm extends SavedLead {
 }
 
 export function Results({
-  report,
+  workload,
   headingRef,
   migrationHours,
   hourlyRate,
   onMigrationChange,
 }: Props) {
+  const report = buildReport(workload, MODELS);
   const hours = parseNumber(migrationHours);
   const rate = parseNumber(hourlyRate);
   const hasSavings = report.monthlySavings >= 0.005;
@@ -45,7 +49,6 @@ export function Results({
       ? migrationPayback(report.monthlySavings, hours, rate)
       : null;
 
-  const workload = report.lines.map((l) => l.line);
   const resultsKey = JSON.stringify(workload);
   const [sentForms, setSentForms] = useState<SentForm[]>([]);
   // Editing the workload changes the results, so a link saved before that no longer fits.
