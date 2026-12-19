@@ -23,7 +23,7 @@ A.M. runs OpenAI, Anthropic and Gemini side by side: a Sonnet-class model for lo
 
 Stage: Profitable, ~120 staff (non-tech) · LLM spend: $3k budget, spiked to $14k in a sale month
 
-R.K.'s agency defaulted to the top model and nobody watched the bill. Every chat message sent the full history plus the product catalog, and 20k product descriptions were rewritten daily. Caching and batch pricing were never mentioned to him. After the spike he moved descriptions to a cheaper model, and quality held up.
+R.K.'s agency defaulted to the top model and nobody watched the bill. Every chat message sent the full history plus the product catalogue, and 20k product descriptions were rewritten daily. Caching and batch pricing were never mentioned to him. After the spike he moved descriptions to a cheaper model, and quality held up.
 
 > "The chatbot sent the full chat history and the whole product catalogue with every message. An agency script also rewrote all 20,000 descriptions daily instead of only changed ones. We found out three weeks later from the card statement."
 
