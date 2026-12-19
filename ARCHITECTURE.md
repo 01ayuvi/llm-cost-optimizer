@@ -1,6 +1,111 @@
 # Architecture
 
-## Cost engine notes
+Rightsize is one Next.js app on Vercel with a Postgres database on Supabase. One rule shapes
+it: **the AI only reads the visitor's description. Plain code does all the maths.**
+
+## System diagram
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    BOX[Plain-English box]
+    FORM[Workload form]
+    ENGINE[Cost engine]
+    RESULTS[Results page]
+  end
+  subgraph Vercel["Vercel: Next.js server"]
+    INTAKE["/api/intake"]
+    LEADS["/api/leads"]
+    PUBLIC["/r/slug: public report and preview image"]
+  end
+  DB[(Supabase Postgres)]
+  GEMINI[Google Gemini]
+  RESEND[Resend email]
+  VISITOR[Anyone with the link]
+
+  BOX -->|description| INTAKE
+  INTAKE -->|rate limit, spend cap| DB
+  INTAKE -->|description| GEMINI
+  INTAKE -->|checked form lines| FORM
+  FORM --> ENGINE --> RESULTS
+  RESULTS -->|workload and email| LEADS
+  LEADS -->|report and lead| DB
+  LEADS -->|report link| RESEND
+  VISITOR --> PUBLIC
+  PUBLIC -->|report only| DB
+```
+
+The cost engine is shared code. It runs in the browser for instant results, and again on the
+server when a report is saved.
+
+## Data flow: from plain English to a shared report
+
+1. **Describe.** The visitor types a description. The browser sends it to `/api/intake`.
+2. **Check the limits.** The server checks the length, the visitor limit and the daily spend cap.
+3. **Extract.** Gemini turns the text into JSON lines. It is never asked for a price or a cost.
+4. **Validate.** A Zod schema checks every field. Anything wrong is rejected whole, and the visitor
+   gets the manual form with a message.
+5. **Review.** The lines fill in the form, with guesses marked. Nothing is calculated until the
+   visitor presses "Show my savings".
+6. **Calculate.** The cost engine works out the savings in the browser. `report.ts` adds the reasons,
+   risks and totals from fixed rules.
+7. **Save.** The visitor enters an email. The browser sends the workload, not the results, to
+   `/api/leads`, and the server calculates the results again.
+8. **Store.** The report gets a random link. The email and company go in a separate table.
+9. **Share.** Resend emails the link. Anyone who opens `/r/<slug>` sees models, volumes and savings,
+   and social sites show a preview image with the savings figure.
+
+Visitors who skip the plain-English box start at step 5.
+
+## Why this stack
+
+| Choice | Why | What we give up |
+|---|---|---|
+| **Next.js (React)** | The page, the two API routes, the public report and the preview image live in one project with one deploy. Public reports are built on the server, so social sites can read their title and image. | More to learn than a plain React page, and this version is new enough that we had to read its docs often |
+| **TypeScript** | The same types describe a workload in the form, the engine, the API and the database code. Renaming a field shows every place to fix. | Types vanish at run time, so Zod still has to check data from outside |
+| **Supabase** | Real Postgres. The spend cap needs "check and add" to be one step, and a database function does that. Leads are easy to read in its dashboard. | Free projects pause after a week without use |
+| **Resend** | One HTTP request sends an email, so there is no extra library | Without our own domain, emails only reach the account owner |
+| **Vercel** | Made by the team behind Next.js, deploys on every push, and keeps keys on the server | Harder to move away from than a plain server |
+| **Gemini 3.5 Flash-Lite** | Cheapest Gemini model our own tiers rate good enough for extraction, and it has a free tier | 15 requests a minute on the free tier |
+
+No chart library, login system or state library: the app did not need them.
+
+## Cost engine
+
+The engine (`src/lib/engine/calculate.ts`) is plain functions. The same input always gives the
+same answer, with no AI, network or randomness.
+
+### Order of the levers, and why
+
+| Step | Lever | Why it comes here |
+|---|---|---|
+| 1 | **Cheaper model** | Every later saving depends on which model runs, so this is decided first |
+| 2 | **Routing** | Splits the traffic that is left between the chosen model and a cheaper one |
+| 3 | **Caching** | Priced with the chosen models. Caching savings on a model we just replaced are not real |
+| 4 | **Batch** | A discount on what is left, for the share of work that can wait |
+| 5 | **Meterline** | A flat 20% off the final cost. Shown separately, never added to our savings |
+
+Each step starts from the cost the step before left behind, and its saving is "cost before
+minus cost after". So the savings always add up to exactly "today minus optimised". The test
+for this is marked with a star in TESTS.md.
+
+**Example:** a $100 bill drops to $40 with a cheaper model, then to $30 with caching. The savings are
+$60 and $10. Working out caching on the original $100 would claim money that was never there.
+
+### Assumptions
+
+| Assumption | Value | Why |
+|---|---|---|
+| Today's bill | List price, with no caching, batch or private discount | We cannot see the visitor's contract. If they already use these, real savings are lower |
+| Cache hits | 90% of requests | Steady traffic keeps the cache warm. The other 10% pay to write it |
+| Easy requests for routing | 30% | A careful guess, not a measurement. Kept low on purpose |
+| Meterline discount | 20% off list price | Given in the brief |
+| Tokens | The same count on every model | Models split text differently, so real counts vary |
+| Very long prompts | Priced on the average length | We ask for an average, so mixed lengths are an estimate |
+| Retries and failed calls | Not counted | They depend on the visitor's own code |
+
+The main ones are shown on the results page, with the percentages read from the engine, so the
+page cannot disagree with the maths.
 
 ### Quality tiers decide which models can be recommended
 
@@ -63,6 +168,25 @@ Trade-off: routing can add a second provider, which means another API to set up 
 
 ## Plain-English intake
 
+### How AI cost and waiting time are kept small
+
+| Limit | Value | What it controls |
+|---|---|---|
+| Model | Cheapest Gemini model rated good enough for extraction | Cost and speed |
+| Longest description | 2,000 characters | Cost of reading |
+| Longest reply | 2,048 tokens, with minimal thinking | Cost of writing, and speed |
+| Gemini time limit | 8 seconds, including one retry if it is busy | Waiting |
+| Database time limit | 4 seconds for each call | Waiting |
+| Browser time limit | 20 seconds for the whole request | The longest a visitor can ever wait |
+| Visitor limit | 10 tries an hour | One person's spending |
+| Daily cap | $2 for everyone together | Total spending |
+
+A typical call takes about 1 second and costs about **$0.0006**. The most one call can cost is
+under $0.01, even with the longest description. At the cap, the page says the AI is back at midnight UTC, and the manual form
+still works. The details are in "Abuse protection" below.
+
+### What happens at each step
+
 ```mermaid
 flowchart TD
   A[Visitor's description] --> B{Right length?}
@@ -107,7 +231,7 @@ few enough IPv4 addresses to hash them all and look for a match.
 - **Any 24 hours stays under $5.** Our cap resets at midnight UTC. Someone could spend $2 just
   before midnight and $2 just after. That is $4, still under $5. A $3 cap would allow $6.
 - **We count the money before the call, not after.** Each call first sets aside the most it
-  could cost (about $0.006), and the real cost (about $0.0006) replaces it afterwards. The
+  could cost (under $0.01), and the real cost (about $0.0006) replaces it afterwards. The
   check and the update are one step in the database, so many calls at once cannot slip past.
 - **Failed calls keep the full amount.** Google may still charge for them, so we count high.
 - **There is room for mistakes.** The cost is our estimate from token counts and list prices.
@@ -134,7 +258,7 @@ flowchart TD
   F --> G{Email sent?}
   G -->|yes| H[Link on screen and by email]
   G -->|no| I[Link on screen, with a note]
-  E --> J[/r/slug: public page and preview image/]
+  E --> J["/r/slug: public page and preview image"]
 ```
 
 - **The browser sends the workload, never the results.** The server calculates them. Otherwise
@@ -151,3 +275,34 @@ flowchart TD
   the request, which can be faked.
 - **Same report, saved once.** If someone saves and then asks for a call, both leads point to
   the same report.
+
+## What we would change for 10,000 reports a day
+
+10,000 reports a day is about 7 a minute on average. Traffic is never even, so we plan for 10% of
+the day in one hour: about 17 a minute. The calculator itself needs no change, because it runs
+in each visitor's browser. The services around it do.
+
+We assume every visitor uses the AI box, which is the worst case, and that 15% save their report
+(the target in METRICS.md), which is 1,500 a day.
+
+| What breaks first | Today | At 10,000 a day | Change |
+|---|---|---|---|
+| Emails | 100 a day on [Resend's free plan](https://resend.com/pricing) | 1,500 a day, 45,000 a month | Our own domain and the $20 plan (50,000 a month), with a queue that retries failed emails |
+| Gemini speed limit | 15 requests a minute | About 17 a minute in a busy hour, more in a spike | Paid Gemini tier, and a second provider when the first is busy |
+| AI daily cap | $2, about 3,300 calls | 10,000 calls, about $6 | Raise the cap (see below) |
+| Database size | 500 MB on [Supabase's free plan](https://supabase.com/pricing) | About 10 MB a day, full in about 7 weeks | The $25 plan (8 GB), and delete old reports nobody opens |
+| Public report pages | Every visit reads the database | A popular link means thousands of reads | Cache the page and image. A saved report never changes, so this is safe |
+| Rate limits | A table in Postgres, tidied up on every request | More writes on one busy table | Move counters to Redis, and tidy up on a schedule |
+| Finding problems | Reading Vercel's logs | Too many to read | Error alerts, and a daily view of AI cost and fallback rate |
+
+**Raising the cap safely.** The brief says no visitor may cost us more than $5 a day. One visitor
+can make 10 calls an hour at under $0.01 each, which is under $2.40 a day. So the total cap
+could go to about $10 without one address passing $5. Someone using many addresses could still
+spend up to the cap, so we would add a bot check such as Cloudflare Turnstile first. We
+would also reuse the answer when two descriptions are the same.
+
+**What we would do first:** the email domain, then the paid Gemini tier. Those two limits are hit
+on the first busy day. The rest can wait for real numbers.
+
+Report sizes are measured from the code: about 2.5 KB for one workload and 7 KB for three. The
+plan limits were checked on 2026-12-20.
