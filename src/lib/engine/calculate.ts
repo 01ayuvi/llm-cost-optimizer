@@ -175,16 +175,24 @@ function finalCost(model: Model, line: WorkloadLine): number {
 
 /**
  * Models we can defend recommending for this line, cheapest final cost first.
- * Ties are broken by id, so the result never depends on catalog order.
+ * At the same cost, the provider already in use wins, because that is less work to
+ * switch to. Then ids decide, so the result never depends on catalog order.
  */
 function eligibleModels(minTier: QualityTier, line: WorkloadLine, catalog: Model[]): Model[] {
+  const provider = catalog.find((m) => m.id === line.modelId)?.provider;
+  const isNew = (m: Model) => Number(m.provider !== provider);
   return catalog
     .filter((m) => {
       const tier = m.tier[line.taskType];
       // No rating for this task: we cannot defend recommending it, so skip it.
       return !m.legacy && tier !== undefined && TIER_RANK[tier] >= TIER_RANK[minTier];
     })
-    .sort((a, b) => finalCost(a, line) - finalCost(b, line) || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) =>
+        finalCost(a, line) - finalCost(b, line) ||
+        isNew(a) - isNew(b) ||
+        a.id.localeCompare(b.id),
+    );
 }
 
 /**
@@ -230,6 +238,12 @@ function assertValidLine(line: WorkloadLine): void {
       throw new RangeError("Shares must be between 0 and 1.");
     }
   }
+}
+
+/** Is this model rated good enough for what the line asks? Unrated models are not. */
+export function meetsRequirement(model: Model, line: WorkloadLine): boolean {
+  const tier = model.tier[line.taskType];
+  return tier !== undefined && TIER_RANK[tier] >= TIER_RANK[MIN_TIER[line.qualityRequirement]];
 }
 
 /** The cheapest models that meet this line's quality requirement, cheapest first. */

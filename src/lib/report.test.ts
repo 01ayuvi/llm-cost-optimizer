@@ -49,11 +49,12 @@ describe("buildReport", () => {
   });
 
   it("names a new provider only when the company is not already in use", () => {
-    const alone = buildReport([line()], MODELS).lines[0];
-    expect(alone.result.recommendedModelId).toBe("claude-haiku-5-5");
-    expect(alone.newProviders).toEqual(["Anthropic"]);
+    const code = line({ taskType: "code" });
+    const alone = buildReport([code], MODELS).lines[0];
+    expect(alone.result.recommendedModelId).toBe("deepseek-flash");
+    expect(alone.newProviders).toEqual(["DeepSeek"]);
 
-    const both = buildReport([line(), line({ modelId: "claude-opus-5-5" })], MODELS);
+    const both = buildReport([code, line({ modelId: "deepseek-v4-pro" })], MODELS);
     expect(both.lines[0].newProviders).toEqual([]);
   });
 
@@ -64,6 +65,12 @@ describe("buildReport", () => {
     ).lines;
     expect(report.thinEvidence).toEqual(["Ministral 3 3B"]);
     expect(report.switchRisk?.level).toBe("Higher risk");
+  });
+
+  it("never calls a setup efficient when the model is below the quality asked for", () => {
+    const report = buildReport([line({ modelId: "claude-haiku-5-5", taskType: "code" })], MODELS);
+    expect(report.verdict).toBe("too_weak");
+    expect(report.lines[0].reason).toContain("below the quality you asked for");
   });
 
   it("warns when the current model is not suitable, and suggests a stronger one", () => {

@@ -340,6 +340,15 @@ describe("calculateLine", () => {
     expect(options[0].monthlyCost).toBeCloseTo(4, 10);
   });
 
+  it("prefers the current provider when two models cost the same", () => {
+    const twin: Model = { ...gammaMid, id: "a-twin", provider: "openai" };
+    const googleTwin: Model = { ...alphaLarge, id: "gamma-large", provider: "google" };
+    const models = [alphaLarge, googleTwin, gammaMid, twin];
+    expect(calculateLine(line(), models).recommendedModelId).toBe("a-twin");
+    const google = calculateLine(line({ modelId: "gamma-large" }), models);
+    expect(google.recommendedModelId).toBe("gamma-mid");
+  });
+
   it("rejects shares outside 0-1 and unknown models", () => {
     expect(() => calculateLine(line({ deferrableShare: 1.5 }), catalog)).toThrow(RangeError);
     expect(() => calculateLine(line({ modelId: "nope" }), catalog)).toThrow("Unknown model");

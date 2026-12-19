@@ -1,13 +1,12 @@
 // Turns engine results into everything the results page shows: totals, reasons,
 // risk notes and trade-offs. All text is built from rules, never by an LLM.
 
-import { calculateLine, compareOptions } from "./engine/calculate";
+import { calculateLine, compareOptions, meetsRequirement } from "./engine/calculate";
 import type {
   LeverSavings,
   LineResult,
   Model,
   ModelOption,
-  QualityTier,
   TaskType,
   WorkloadLine,
 } from "./engine/types";
@@ -25,7 +24,8 @@ export type Verdict =
   | "big" // over $1,000 a month: show Meterline
   | "normal"
   | "small" // under $50 a month
-  | "efficient"; // little or nothing left to save
+  | "efficient" // little or nothing left to save
+  | "too_weak"; // nothing to save, because a model in use is below the quality asked for
 
 export interface Risk {
   level: "Lower risk" | "Medium risk" | "Higher risk";
@@ -51,6 +51,8 @@ export interface LineReport {
   newProviders: string[];
   switchRisk: Risk | null;
   routingNote: string | null;
+  /** We suggest no switch, but the model in use is rated below the quality asked for. */
+  staysBelowNeed: boolean;
   /** Names of recommended models whose tier rests on thin evidence. */
   thinEvidence: string[];
   /** Set when the model in use today fails this kind of task. */
@@ -117,7 +119,12 @@ function assessSwitch(from: Model, to: Model, task: TaskType): Risk {
 }
 
 /** One sentence on why we recommend this. */
-function explain(line: WorkloadLine, result: LineResult, catalog: Model[]): string {
+function explain(
+  line: WorkloadLine,
+  result: LineResult,
+  catalog: Model[],
+  staysBelowNeed: boolean,
+): string {
   const current = modelName(result.currentModelId);
 
   if (result.recommendedModelId !== result.currentModelId) {
@@ -130,6 +137,10 @@ function explain(line: WorkloadLine, result: LineResult, catalog: Model[]): stri
   if (result.savings.routing > 0) levers.push("routing easy requests");
   if (result.savings.caching > 0) levers.push("caching");
   if (result.savings.batch > 0) levers.push("batch pricing");
+  if (staysBelowNeed) {
+    const tier = tierInText(findModel(result.currentModelId, catalog), line.taskType);
+    return `We rate ${current} ${tier} for ${TASK_IN_TEXT[line.taskType]}, below the quality you asked for, and every model that meets it costs more.`;
+  }
   if (levers.length === 0) {
     return `Keep ${current}: we found nothing that would lower this bill and still meet your quality need.`;
   }
@@ -208,6 +219,8 @@ function buildLine(
   const recommended = findModel(result.recommendedModelId, catalog);
   const routed = result.routedModelId ? findModel(result.routedModelId, catalog) : null;
   const switched = recommended.id !== current.id;
+  const isRated = current.tier[line.taskType] !== undefined;
+  const staysBelowNeed = !switched && isRated && !meetsRequirement(current, line);
 
   // Models this line would start sending traffic to.
   const targets: Model[] = [];
@@ -221,12 +234,13 @@ function buildLine(
   return {
     line,
     result,
-    reason: explain(line, result, catalog),
+    reason: explain(line, result, catalog, staysBelowNeed),
     newProviders: [...new Set(newProviders)],
     switchRisk: switched ? assessSwitch(current, recommended, line.taskType) : null,
     routingNote: routed
       ? `Easy requests would go to ${modelName(routed.id)}, which we rate ${tierInText(routed, line.taskType)} for ${TASK_IN_TEXT[line.taskType]}. Check that hard requests are not sent there by mistake.`
       : null,
+    staysBelowNeed,
     thinEvidence: targets
       .filter((m) => m.thinEvidence?.includes(line.taskType))
       .map((m) => modelName(m.id)),
@@ -235,9 +249,11 @@ function buildLine(
   };
 }
 
-function pickVerdict(savings: number, current: number): Verdict {
+function pickVerdict(savings: number, current: number, lines: LineReport[]): Verdict {
   if (savings > METERLINE_THRESHOLD) return "big";
-  if (savings < EFFICIENT_SHARE * current || savings < 0.005) return "efficient";
+  if (savings < EFFICIENT_SHARE * current || savings < 0.005) {
+    return lines.some((l) => l.staysBelowNeed) ? "too_weak" : "efficient";
+  }
   return savings < LOW_SAVINGS_THRESHOLD ? "small" : "normal";
 }
 
@@ -261,7 +277,7 @@ export function buildReport(workload: WorkloadLine[], catalog: Model[]): Report 
       batch: sum((r) => r.savings.batch),
     },
     meterlineMonthlySaving: sum((r) => r.meterline.saving),
-    verdict: pickVerdict(monthlySavings, currentMonthlyCost),
+    verdict: pickVerdict(monthlySavings, currentMonthlyCost, lines),
     lines,
   };
 }
