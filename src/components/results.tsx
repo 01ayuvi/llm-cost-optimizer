@@ -207,17 +207,31 @@ function PaybackTable({ report, migration }: { report: Report; migration: Migrat
 }
 
 function MeterlineOffer({ report }: { report: Report }) {
-  const extra = report.meterlineMonthlySaving;
+  const extra = `${formatMoney(report.meterlineMonthlySaving)} a month`;
+  const discount = formatPercent(METERLINE_DISCOUNT);
+  // The gateway picks models. It does not set up caching or batch, so we only lead with
+  // it when choosing a cheaper model is where most of the saving comes from.
+  const gatewayFits = report.gatewayMonthlySaving > report.monthlySavings / 2;
   return (
     <section className="grid gap-6 rounded-2xl bg-lime p-6 sm:p-8 md:grid-cols-[1fr_auto] md:items-center">
-      <div>
+      <div className="max-w-2xl space-y-2 leading-relaxed">
         <h3 className="text-balance text-2xl font-semibold tracking-tight">
-          Save another {formatMoney(extra)} a month with Meterline
+          {gatewayFits
+            ? "Get these savings without the migration work"
+            : `Save another ${extra} with Meterline`}
         </h3>
-        <p className="mt-2 max-w-2xl leading-relaxed">
-          Commit to a set amount of API usage and Meterline takes{" "}
-          {formatPercent(METERLINE_DISCOUNT)} off list price. On your reduced bill, that is{" "}
-          {formatMoney(extra * 12)} a year on top of the savings above.
+        {gatewayFits && (
+          <p>
+            Meterline&apos;s routing gateway sends each request to the cheapest model that can
+            handle it, so it does the switching and routing for you. That is where{" "}
+            {formatMoney(report.gatewayMonthlySaving)} of your {formatMoney(report.monthlySavings)}{" "}
+            monthly saving comes from. You would still connect your app to it and test the answers.
+          </p>
+        )}
+        <p>
+          {gatewayFits && <strong>An extra {discount} off. </strong>}
+          Commit to a set amount of API usage and Meterline takes {discount} off list price. On
+          your reduced bill, that is {extra} on top of the savings above.
         </p>
       </div>
       <button

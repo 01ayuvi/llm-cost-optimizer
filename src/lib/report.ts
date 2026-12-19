@@ -67,6 +67,8 @@ export interface Report {
   annualSavings: number;
   levers: LeverSavings;
   meterlineMonthlySaving: number;
+  /** The part of monthlySavings Meterline's gateway can deliver: choosing the model per request. */
+  gatewayMonthlySaving: number;
   verdict: Verdict;
   lines: LineReport[];
 }
@@ -277,6 +279,7 @@ export function buildReport(workload: WorkloadLine[], catalog: Model[]): Report 
       batch: sum((r) => r.savings.batch),
     },
     meterlineMonthlySaving: sum((r) => r.meterline.saving),
+    gatewayMonthlySaving: sum((r) => r.savings.downgrade + r.savings.routing),
     verdict: pickVerdict(monthlySavings, currentMonthlyCost, lines),
     lines,
   };
