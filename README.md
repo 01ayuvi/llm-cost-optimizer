@@ -83,9 +83,10 @@ npm run typecheck
    smaller number below it, but it's one an engineering lead will believe.
 
 2. **Ask for numbers only, never prompts, logs or API keys.**
-   Everyone I spoke to would give an email but not their data, and one fintech lead
-   needs a 3-month security review for any vendor. So the tool works from models, volumes
-   and token counts, or a short description that the AI turns into those numbers.
+   Everyone I spoke to would give an email but not their data, and one fintech engineering
+   manager I interviewed (not among the 3 written up) needs a 3-month security review for
+   any vendor. So the tool works from models, volumes and token counts, or a short
+   description that the AI turns into those numbers.
    Trade-off: we can't test real quality on the user's prompts (the live spot-check bonus
    would need that), so we show risk notes and tell people to test before switching.
 
