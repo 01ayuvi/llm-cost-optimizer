@@ -119,6 +119,9 @@ export function PercentField({ id, label, help, inferred, value, onChange }: Per
         step={5}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
+        // After a drag, let go of the slider. If it kept focus, pressing the down arrow to
+        // scroll the page would quietly lower the value. Tab + arrow keys still work.
+        onPointerUp={(e) => e.currentTarget.blur()}
         aria-valuetext={`${value}%`}
         aria-describedby={help ? `${id}-help` : undefined}
         className="mt-2 h-6 w-full cursor-pointer"

@@ -43,11 +43,13 @@ function listActions({ line, result }: LineReport): string[] {
     );
   }
   if (result.savings.caching >= 0.005) {
-    actions.push(`Cache the ${formatPercent(line.repeatedPrefixShare)} of input that repeats`);
+    actions.push(
+      `Turn on caching for the input that repeats every time (${formatPercent(line.repeatedPrefixShare)} of it)`,
+    );
   }
   if (result.savings.batch >= 0.005) {
     actions.push(
-      `Send the ${formatPercent(line.deferrableShare)} of requests that can wait through the batch API`,
+      `Send requests that can wait up to 24 hours (${formatPercent(line.deferrableShare)} of them) through the batch API`,
     );
   }
   return actions;
@@ -67,7 +69,8 @@ export function LineCard({ report, number }: { report: LineReport; number: numbe
         </h3>
         <p className="text-sm text-muted">
           {formatCount(line.requestsPerMonth)} requests a month ·{" "}
-          {QUALITY_LABELS[line.qualityRequirement]}
+          {QUALITY_LABELS[line.qualityRequirement]} · {formatPercent(line.repeatedPrefixShare)} of
+          input repeats · {formatPercent(line.deferrableShare)} can wait
         </p>
       </header>
 
