@@ -70,6 +70,11 @@ export interface Model extends TokenPrices {
    */
   tier: Partial<Record<TaskType, QualityTier>>;
   /**
+   * Tasks where the tier is not backed by our main benchmark: the rows marked
+   * "Judgment call" or "Fallback" in MODEL_TIERS.md.
+   */
+  thinEvidence?: TaskType[];
+  /**
    * Older model: users can pick it as their current model, but the engine never
    * recommends switching or routing to it.
    */
@@ -100,6 +105,14 @@ export interface LeverSavings {
   routing: number;
   caching: number;
   batch: number;
+}
+
+/** One model the user could run this line on. */
+export interface ModelOption {
+  modelId: string;
+  tier: QualityTier;
+  /** Cost with all traffic on this model, after caching and batch. */
+  monthlyCost: number;
 }
 
 export interface LineResult {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateLine, METERLINE_DISCOUNT } from "./calculate";
+import { calculateLine, compareOptions, METERLINE_DISCOUNT } from "./calculate";
 import type { Model, QualityTier, TaskType, WorkloadLine } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -328,6 +328,16 @@ describe("calculateLine", () => {
     // A legacy model still works as the user's current model.
     const current = calculateLine(line({ modelId: "alpha-old" }), withLegacy);
     expect(current.currentModelId).toBe("alpha-old");
+  });
+
+  it("lists the cheapest models that meet the requirement, cheapest first", () => {
+    const options = compareOptions(line(), catalog);
+    expect(options.map((o) => [o.modelId, o.tier])).toEqual([
+      ["gamma-mid", "good_enough"],
+      ["beta-mid", "good_enough"],
+      ["beta-large", "frontier"],
+    ]);
+    expect(options[0].monthlyCost).toBeCloseTo(4, 10);
   });
 
   it("rejects shares outside 0-1 and unknown models", () => {

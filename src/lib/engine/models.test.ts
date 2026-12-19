@@ -80,10 +80,15 @@ describe("quality tiers", () => {
       // Table rows look like: | model | tier | evidence | source |
       const rows = (section ?? "").split("\n").filter((l) => l.startsWith("| "));
       const documented = rows.slice(1).map((row) => {
-        const [, model, tier] = row.split("|").map((cell) => cell.trim());
-        return [model, tier.replace(" ", "_")];
+        const [, model, tier, evidence] = row.split("|").map((cell) => cell.trim());
+        const thin = /^(\*\*Judgment call|Fallback)/.test(evidence);
+        return [model, tier.replace(" ", "_"), thin];
       });
-      const inCode = MODELS.filter((m) => !m.legacy).map((m) => [m.id, m.tier[task]]);
+      const inCode = MODELS.filter((m) => !m.legacy).map((m) => [
+        m.id,
+        m.tier[task],
+        m.thinEvidence?.includes(task) ?? false,
+      ]);
       expect(documented.sort(), task).toEqual(inCode.sort());
     }
   });

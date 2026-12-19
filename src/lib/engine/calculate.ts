@@ -21,6 +21,7 @@
 import type {
   LineResult,
   Model,
+  ModelOption,
   QualityRequirement,
   QualityTier,
   TokenPrices,
@@ -229,6 +230,18 @@ function assertValidLine(line: WorkloadLine): void {
       throw new RangeError("Shares must be between 0 and 1.");
     }
   }
+}
+
+/** The cheapest models that meet this line's quality requirement, cheapest first. */
+export function compareOptions(line: WorkloadLine, catalog: Model[], limit = 3): ModelOption[] {
+  assertValidLine(line);
+  return eligibleModels(MIN_TIER[line.qualityRequirement], line, catalog)
+    .slice(0, limit)
+    .map((m) => ({
+      modelId: m.id,
+      tier: m.tier[line.taskType]!, // eligibleModels only returns rated models
+      monthlyCost: finalCost(m, line),
+    }));
 }
 
 export function calculateLine(line: WorkloadLine, catalog: Model[]): LineResult {
