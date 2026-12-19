@@ -91,7 +91,9 @@ With no Gemini or database key, the app runs normally and only the plain-English
 |---|---|---|
 | Longest description | 2,000 characters, checked on the server | A message asking for a shorter text |
 | Visitor limit, intake | 10 an hour | Use the form, or come back later |
-| Visitor limit, lead form (ready, not used yet) | 5 an hour | |
+| Visitor limit, lead form | 5 an hour | A message asking them to try again later |
+| Bot trap, lead form | A hidden field that only bots fill in | The form is refused |
+| Lead form text | Email 254 characters, company and role 100 each | The browser stops at the limit, and the server checks again |
 | Daily spend cap | $2 a day (UTC) | AI is back at midnight UTC; the form works as normal |
 
 **IP addresses are never stored.** We store a keyed hash (HMAC-SHA256, keyed with the
@@ -118,3 +120,34 @@ the key must not be used anywhere else.
 Supabase (Postgres). The tables are in `supabase/migrations`. Only our server can reach them:
 Row Level Security is on with no policies, and the public roles have no permissions at all.
 Emails live in `leads`, apart from `reports`, so a public report page never loads them.
+
+## Saved reports and leads
+
+```mermaid
+flowchart TD
+  A[Results page] -->|workload + email| B[POST /api/leads]
+  B --> C{Zod check, bot trap, rate limit}
+  C -->|fails| X[Message, nothing stored]
+  C -->|passes| D[Server works out the results again]
+  D --> E[(reports: random slug, no personal details)]
+  E --> F[(leads: email, company, what they asked for)]
+  F --> G{Email sent?}
+  G -->|yes| H[Link on screen and by email]
+  G -->|no| I[Link on screen, with a note]
+  E --> J[/r/slug: public page and preview image/]
+```
+
+- **The browser sends the workload, never the results.** The server calculates them. Otherwise
+  anyone could publish a report on our site with made-up savings.
+- **Personal details stay out of public pages in three ways.** They are in a separate table, the
+  public page only reads `reports`, and `toPublicReport` copies named fields, so anything
+  unexpected is dropped. A test covers the last one.
+- **The link is the only protection.** The slug is 96 random bits, so nobody can guess it, but
+  anyone who has the link can open the report. Search engines are told not to list it.
+- **A saved report is a snapshot.** It keeps its numbers and shows the date prices were checked,
+  so a shared link does not change when prices do.
+- **The email has nothing the visitor typed.** Anyone can enter anyone's address, so otherwise
+  the form could be used to send spam from us. Links use a fixed site address, not the one in
+  the request, which can be faked.
+- **Same report, saved once.** If someone saves and then asks for a call, both leads point to
+  the same report.
