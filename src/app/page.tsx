@@ -1,12 +1,7 @@
 import { Calculator } from "@/components/calculator";
+import { Footer } from "@/components/footer";
 import { MODELS } from "@/lib/engine/models";
-import {
-  APP_NAME,
-  MODEL_TIERS_URL,
-  PRICES_CHECKED,
-  PRICING_SOURCES_URL,
-  TAGLINE,
-} from "@/lib/site";
+import { APP_NAME, TAGLINE } from "@/lib/site";
 
 // A Server Component: this text is plain HTML, so it shows before any JavaScript
 // loads. Only <Calculator> needs JavaScript in the browser.
@@ -32,21 +27,7 @@ export default function Home() {
         <Calculator />
       </main>
 
-      <footer className="mt-16 border-t border-line py-8 text-sm leading-relaxed text-muted">
-        <p className="font-semibold text-ink">{APP_NAME}</p>
-        <p className="mt-1">
-          Prices come from{" "}
-          <a className="font-medium text-brand underline underline-offset-2" href={PRICING_SOURCES_URL}>
-            official pricing pages
-          </a>
-          , checked {PRICES_CHECKED}. Quality tiers come from{" "}
-          <a className="font-medium text-brand underline underline-offset-2" href={MODEL_TIERS_URL}>
-            public benchmarks
-          </a>
-          . The form stays in your browser. If you use the plain-English box, its text goes
-          to Google Gemini; we do not store it.
-        </p>
-      </footer>
+      <Footer />
     </div>
   );
 }
