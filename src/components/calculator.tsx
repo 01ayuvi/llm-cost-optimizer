@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { MODELS } from "@/lib/engine/models";
 import { buildReport } from "@/lib/report";
 import {
+  editLine,
   MAX_LINES,
   newLine,
   toWorkloadLine,
@@ -12,6 +13,7 @@ import {
   type FormLine,
 } from "@/lib/workload-form";
 import { updateForm, useFormState } from "./form-store";
+import { IntakeBox } from "./intake-box";
 import { Results } from "./results";
 import { WorkloadLineFields } from "./workload-line";
 
@@ -24,6 +26,9 @@ export function Calculator() {
   // False until the first click on "Show my savings". After that, results and
   // error messages update live as the user edits.
   const [submitted, setSubmitted] = useState(false);
+  // The lines the AI intake replaced, so the user can get them back.
+  const [replaced, setReplaced] = useState<FormLine[] | null>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
 
@@ -47,6 +52,26 @@ export function Calculator() {
     document.getElementById(`${form.lines[firstBad].id}-${field}`)?.focus();
   }
 
+  /** Put the extracted lines in the form. Results stay hidden until the user has checked them. */
+  function reviewLines(lines: FormLine[]) {
+    flushSync(() => {
+      setReplaced(form.lines);
+      setSubmitted(false);
+      setLines(() => lines);
+    });
+    reviewHeading.current?.focus({ preventScroll: true });
+    reviewHeading.current?.scrollIntoView();
+  }
+
+  function undoIntake(previous: FormLine[]) {
+    flushSync(() => {
+      setReplaced(null);
+      setSubmitted(false);
+      setLines(() => previous);
+    });
+    document.getElementById("description")?.focus();
+  }
+
   function addLine() {
     const added = newLine(form.lines);
     flushSync(() => setLines((lines) => [...lines, added]));
@@ -61,11 +86,37 @@ export function Calculator() {
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate aria-labelledby="form-heading">
-        <h2 id="form-heading" className="sr-only">
-          Your workloads
+      <IntakeBox onLines={reviewLines} />
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        aria-labelledby="form-heading"
+        className="mt-10"
+      >
+        <h2
+          id="form-heading"
+          ref={reviewHeading}
+          tabIndex={-1}
+          className="scroll-mt-8 text-2xl font-semibold tracking-tight outline-none"
+        >
+          {replaced ? "Check what we filled in" : "Or fill in the form yourself"}
         </h2>
-        <div className="space-y-4">
+        {replaced && (
+          <p className="mt-2 max-w-3xl leading-relaxed text-muted">
+            We found {form.lines.length} {form.lines.length === 1 ? "workload" : "workloads"}. Values
+            marked <strong className="text-warn">inferred</strong> are our guesses, so check those
+            first. Nothing is calculated until you say so.{" "}
+            <button
+              type="button"
+              onClick={() => undoIntake(replaced)}
+              className="cursor-pointer font-medium text-brand underline underline-offset-2"
+            >
+              Undo and bring back my old form
+            </button>
+          </p>
+        )}
+        <div className="mt-5 space-y-4">
           {form.lines.map((line, index) => (
             <WorkloadLineFields
               key={line.id}
@@ -74,7 +125,7 @@ export function Calculator() {
               errors={submitted ? errors[index] : {}}
               onChange={(changes) =>
                 setLines((lines) =>
-                  lines.map((l) => (l.id === line.id ? { ...l, ...changes } : l)),
+                  lines.map((l) => (l.id === line.id ? editLine(l, changes) : l)),
                 )
               }
               onRemove={form.lines.length > 1 ? () => removeLine(line.id) : undefined}

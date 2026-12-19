@@ -4,7 +4,7 @@ import { MODELS } from "@/lib/engine/models";
 import type { Model, Provider, QualityRequirement, TaskType } from "@/lib/engine/types";
 import { formatMoney } from "@/lib/format";
 import { modelName, PROVIDER_NAMES, QUALITY_LABELS, TASK_LABELS } from "@/lib/labels";
-import type { FormLine, LineErrors } from "@/lib/workload-form";
+import type { FormLine, InferrableField, LineErrors } from "@/lib/workload-form";
 import { NumberField, PercentField, SelectField } from "./fields";
 
 // Only providers that have models in the catalog, in catalog order.
@@ -41,6 +41,8 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
   const current = siblings.filter((m) => !m.legacy);
   const older = siblings.filter((m) => m.legacy);
 
+  const isInferred = (field: InferrableField) => line.inferred?.includes(field);
+
   const changeProvider = (provider: Provider) =>
     onChange({ modelId: MODELS.find((m) => m.provider === provider && !m.legacy)!.id });
 
@@ -63,6 +65,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
       <div className="mt-3 grid gap-x-6 gap-y-5 sm:grid-cols-2">
         <SelectField
           id={`${line.id}-provider`}
+          inferred={isInferred("modelId")}
           label="Provider"
           value={model.provider}
           onChange={(v) => changeProvider(v as Provider)}
@@ -76,6 +79,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
         </SelectField>
         <SelectField
           id={`${line.id}-model`}
+          inferred={isInferred("modelId")}
           label="Model you use today"
           value={line.modelId}
           onChange={(modelId) => onChange({ modelId })}
@@ -96,6 +100,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
         </SelectField>
         <SelectField
           id={`${line.id}-task`}
+          inferred={isInferred("taskType")}
           label="What it does"
           value={line.taskType}
           onChange={(v) => onChange({ taskType: v as TaskType })}
@@ -104,6 +109,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
         </SelectField>
         <SelectField
           id={`${line.id}-quality`}
+          inferred={isInferred("quality")}
           label="Quality you need"
           value={line.quality}
           onChange={(v) => onChange({ quality: v as QualityRequirement })}
@@ -115,6 +121,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
       <div className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-3">
         <NumberField
           id={`${line.id}-requests`}
+          inferred={isInferred("requests")}
           label="Requests per month"
           value={line.requests}
           onChange={(requests) => onChange({ requests })}
@@ -122,6 +129,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
         />
         <NumberField
           id={`${line.id}-inputTokens`}
+          inferred={isInferred("inputTokens")}
           label="Input tokens per request"
           help="Average. 1,000 tokens is about 750 English words."
           value={line.inputTokens}
@@ -130,6 +138,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
         />
         <NumberField
           id={`${line.id}-outputTokens`}
+          inferred={isInferred("outputTokens")}
           label="Output tokens per request"
           help="Average. Include reasoning tokens if your model uses them."
           value={line.outputTokens}
@@ -141,6 +150,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
       <div className="mt-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
         <PercentField
           id={`${line.id}-prefix`}
+          inferred={isInferred("prefixPercent")}
           label="Input that repeats every time"
           help="The part of the input that is the same on every request, like a system prompt or shared documents."
           value={line.prefixPercent}
@@ -148,6 +158,7 @@ export function WorkloadLineFields({ line, number, errors, onChange, onRemove }:
         />
         <PercentField
           id={`${line.id}-deferrable`}
+          inferred={isInferred("deferrablePercent")}
           label="Requests that can wait up to 24 hours"
           help="Work nobody is waiting for, like nightly reports or bulk tagging. Live chat is 0%."
           value={line.deferrablePercent}

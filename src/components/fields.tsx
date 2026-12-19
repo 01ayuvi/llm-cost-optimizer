@@ -10,6 +10,17 @@ interface FieldProps {
   id: string;
   label: string;
   help?: string;
+  /** Set when the AI intake guessed this value. */
+  inferred?: boolean;
+}
+
+/** Sits inside the <label>, so screen readers say "inferred" with the field's name. */
+function InferredBadge() {
+  return (
+    <span className="ml-2 rounded bg-warn-soft px-1.5 py-0.5 text-xs font-semibold text-warn">
+      inferred
+    </span>
+  );
 }
 
 function Help({ id, children }: { id: string; children: ReactNode }) {
@@ -26,12 +37,13 @@ interface NumberFieldProps extends FieldProps {
   error?: string;
 }
 
-export function NumberField({ id, label, help, value, onChange, error }: NumberFieldProps) {
+export function NumberField({ id, label, help, inferred, value, onChange, error }: NumberFieldProps) {
   const describedBy = [error && `${id}-error`, help && `${id}-help`].filter(Boolean).join(" ");
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
+        {inferred && <InferredBadge />}
       </label>
       {/* type="text" + inputMode keeps "40,000" valid and still opens a number keypad on phones. */}
       <input
@@ -61,11 +73,12 @@ interface SelectFieldProps extends FieldProps {
   children: ReactNode;
 }
 
-export function SelectField({ id, label, help, value, onChange, children }: SelectFieldProps) {
+export function SelectField({ id, label, help, inferred, value, onChange, children }: SelectFieldProps) {
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
+        {inferred && <InferredBadge />}
       </label>
       <select
         id={id}
@@ -86,12 +99,13 @@ interface PercentFieldProps extends FieldProps {
   onChange: (value: number) => void;
 }
 
-export function PercentField({ id, label, help, value, onChange }: PercentFieldProps) {
+export function PercentField({ id, label, help, inferred, value, onChange }: PercentFieldProps) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
+          {inferred && <InferredBadge />}
         </label>
         <output htmlFor={id} className="font-semibold tabular-nums">
           {value}%

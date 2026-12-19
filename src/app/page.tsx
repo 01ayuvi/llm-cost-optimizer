@@ -43,7 +43,8 @@ export default function Home() {
           <a className="font-medium text-brand underline underline-offset-2" href={MODEL_TIERS_URL}>
             public benchmarks
           </a>
-          . What you enter in the form stays in your browser.
+          . The form stays in your browser. If you use the plain-English box, its text goes
+          to Google Gemini; we do not store it.
         </p>
       </footer>
     </div>
