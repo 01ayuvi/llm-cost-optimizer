@@ -54,6 +54,12 @@ Trade-off: routing can add a second provider, which means another API to set up 
   5% of the bill as already efficient, unless it is over $1,000 a month.
 - **No false comfort:** if a model in use is rated below the quality the user asked for, the
   page never says the setup is efficient, even when there is nothing to save.
+- **Models being shut down:** a banner shows the provider's date and a link to its page. We only
+  use announced shutdowns, not "not sooner than" dates. The dates are in `models.ts`, with
+  sources in PRICING_SOURCES.md, and a test keeps the two the same.
+- **Meterline offer:** it leads with the routing gateway only when more than half the saving
+  comes from using a cheaper model, because that is the part a gateway can do. The brief does
+  not say it handles caching or batch, so the page does not claim that.
 
 ## Plain-English intake
 

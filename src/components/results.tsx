@@ -2,8 +2,8 @@
 
 import type { ReactNode, Ref } from "react";
 import { METERLINE_DISCOUNT } from "@/lib/engine/calculate";
-import { formatMoney, formatPayback, formatPercent } from "@/lib/format";
-import { migrationPayback, type Migration, type Report } from "@/lib/report";
+import { formatDate, formatMoney, formatPayback, formatPercent } from "@/lib/format";
+import { migrationPayback, type Migration, type Report, type RetiringModel } from "@/lib/report";
 import { parseNumber } from "@/lib/workload-form";
 import { Assumptions } from "./assumptions";
 import { NumberField } from "./fields";
@@ -39,6 +39,7 @@ export function Results({
   return (
     <section aria-labelledby="results-heading" className="mt-12 space-y-4 sm:mt-16">
       <Headline report={report} headingRef={headingRef} migration={migration} />
+      {report.retiring.length > 0 && <RetirementBanner models={report.retiring} />}
 
       {hasSavings && (
         <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
@@ -107,7 +108,11 @@ function summarise(report: Report, migration: Migration | null): string {
     return "At least one of your models is rated below the quality you asked for. Moving up would cost more, so we can't promise a saving. See the options below.";
   }
   if (monthlySavings < 0.005) {
-    return "We found no change that would lower your bill and still meet the quality you asked for. Keep what you have.";
+    const noSaving =
+      "We found no change that would lower your bill and still meet the quality you asked for.";
+    return report.retiring.length > 0
+      ? `${noSaving} But a model you use is being shut down, so you will need to move.`
+      : `${noSaving} Keep what you have.`;
   }
   const monthly = `${formatMoney(monthlySavings)} a month`;
   if (verdict === "efficient") {
@@ -181,6 +186,46 @@ function Headline({ report, headingRef, migration }: HeadlineProps) {
         </p>
       )}
     </div>
+  );
+}
+
+/** "workload 1", "workloads 1 and 3" */
+function listWorkloads(numbers: number[]): string {
+  const list = new Intl.ListFormat("en").format(numbers.map(String));
+  return `${numbers.length === 1 ? "workload" : "workloads"} ${list}`;
+}
+
+// Says "shuts down on", not "in 26 days", so it stays correct after the date too.
+function RetirementBanner({ models }: { models: RetiringModel[] }) {
+  return (
+    <section className="rounded-2xl border border-warn bg-warn-soft p-5 sm:p-7">
+      <h3 className="text-lg font-semibold text-warn">
+        {models.length === 1
+          ? "A model you use today is being shut down"
+          : "Some models you use today are being shut down"}
+      </h3>
+      <ul className="mt-2 space-y-3">
+        {models.map((model) => (
+          <li key={model.name} className="max-w-3xl leading-relaxed">
+            <strong>
+              {model.name}:{" "}
+              <time dateTime={model.date}>{formatDate(model.date)}</time>
+              {model.isEarliest && " at the earliest"}
+            </strong>
+            . Once {model.provider} shuts it down, requests to it fail. This affects{" "}
+            {listWorkloads(model.workloads)}.{" "}
+            {model.withoutSwitch.length > 0 &&
+              `We found no cheaper replacement for ${listWorkloads(model.withoutSwitch)}, so plan for a higher bill there. `}
+            <a
+              href={model.sourceUrl}
+              className="font-medium text-brand underline underline-offset-2"
+            >
+              See {model.provider}&apos;s deprecation page
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

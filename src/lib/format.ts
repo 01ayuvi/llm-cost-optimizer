@@ -26,6 +26,13 @@ export function formatPercent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
+const longDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+/** "2027-01-14" -> "14 January 2027" */
+export function formatDate(isoDate: string): string {
+  return longDate.format(new Date(isoDate));
+}
+
 /** How long until the migration has paid for itself. */
 export function formatPayback(months: number): string {
   const days = Math.ceil(months * 30);

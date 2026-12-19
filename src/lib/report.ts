@@ -7,6 +7,7 @@ import type {
   LineResult,
   Model,
   ModelOption,
+  Retirement,
   TaskType,
   WorkloadLine,
 } from "./engine/types";
@@ -60,6 +61,16 @@ export interface LineReport {
   options: OptionReport[];
 }
 
+/** A model in use today that its provider is shutting down. */
+export interface RetiringModel extends Retirement {
+  name: string;
+  provider: string;
+  /** Numbers of the workloads on it, counting from 1. */
+  workloads: number[];
+  /** Those where we found nothing cheaper, so the user must move without a saving. */
+  withoutSwitch: number[];
+}
+
 export interface Report {
   currentMonthlyCost: number;
   optimizedMonthlyCost: number;
@@ -70,6 +81,7 @@ export interface Report {
   /** The part of monthlySavings Meterline's gateway can deliver: choosing the model per request. */
   gatewayMonthlySaving: number;
   verdict: Verdict;
+  retiring: RetiringModel[];
   lines: LineReport[];
 }
 
@@ -142,6 +154,12 @@ function explain(
   if (staysBelowNeed) {
     const tier = tierInText(findModel(result.currentModelId, catalog), line.taskType);
     return `We rate ${current} ${tier} for ${TASK_IN_TEXT[line.taskType]}, below the quality you asked for, and every model that meets it costs more.`;
+  }
+  if (findModel(result.currentModelId, catalog).retirement) {
+    const noSwitch = `${current} is being shut down, and we found no cheaper model that meets your quality need.`;
+    return result.totalSavings >= 0.005
+      ? `${noSwitch} Until you move, you can still save with the steps below.`
+      : `${noSwitch} Use the list below to plan your move.`;
   }
   if (levers.length === 0) {
     return `Keep ${current}: we found nothing that would lower this bill and still meet your quality need.`;
@@ -251,6 +269,25 @@ function buildLine(
   };
 }
 
+function listRetiring(lines: LineReport[], catalog: Model[]): RetiringModel[] {
+  const found = new Map<string, RetiringModel>();
+  lines.forEach(({ result }, index) => {
+    const model = findModel(result.currentModelId, catalog);
+    if (!model.retirement) return;
+    const entry = found.get(model.id) ?? {
+      ...model.retirement,
+      name: modelName(model.id),
+      provider: PROVIDER_NAMES[model.provider],
+      workloads: [],
+      withoutSwitch: [],
+    };
+    entry.workloads.push(index + 1);
+    if (result.recommendedModelId === model.id) entry.withoutSwitch.push(index + 1);
+    found.set(model.id, entry);
+  });
+  return [...found.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function pickVerdict(savings: number, current: number, lines: LineReport[]): Verdict {
   if (savings > METERLINE_THRESHOLD) return "big";
   if (savings < EFFICIENT_SHARE * current || savings < 0.005) {
@@ -281,6 +318,7 @@ export function buildReport(workload: WorkloadLine[], catalog: Model[]): Report 
     meterlineMonthlySaving: sum((r) => r.meterline.saving),
     gatewayMonthlySaving: sum((r) => r.savings.downgrade + r.savings.routing),
     verdict: pickVerdict(monthlySavings, currentMonthlyCost, lines),
+    retiring: listRetiring(lines, catalog),
     lines,
   };
 }

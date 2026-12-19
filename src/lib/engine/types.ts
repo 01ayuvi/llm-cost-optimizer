@@ -79,10 +79,21 @@ export interface Model extends TokenPrices {
    * recommends switching or routing to it.
    */
   legacy?: boolean;
+  /** Set only when the provider has announced that this model is going away. */
+  retirement?: Retirement;
   /** Set only when the provider charges more for long prompts. */
   longContext?: LongContextPrices;
   /** Fraction taken off for batch (wait up to 24h) requests: 0.5 means 50% off. 0 = no batch API. */
   batchDiscount: number;
+}
+
+/** An announced shutdown date from the provider's own deprecation page. */
+export interface Retirement {
+  /** YYYY-MM-DD */
+  date: string;
+  /** The provider calls this the earliest possible date, not the final one. */
+  isEarliest?: boolean;
+  sourceUrl: string;
 }
 
 export interface WorkloadLine {

@@ -12,7 +12,20 @@
 // Quality tiers come from MODEL_TIERS.md, which has the source for each one: change
 // both together. Legacy models have none, because they are never recommended.
 
-import type { Model } from "./types";
+import type { Model, Retirement } from "./types";
+
+// Shutdown dates, checked 2026-12-19. We list a date only when the provider has announced
+// that the model is going away. Anthropic also gives "not sooner than" dates for models it
+// has no plan to retire yet; those are left out.
+const GPT_4_SHUTDOWN: Retirement = {
+  date: "2027-01-14",
+  sourceUrl: "https://developers.openai.com/api/docs/deprecations",
+};
+const GEMINI_3_1_FLASH_LITE_SHUTDOWN: Retirement = {
+  date: "2027-05-07",
+  isEarliest: true,
+  sourceUrl: "https://ai.google.dev/gemini-api/docs/deprecations",
+};
 
 export const MODELS: Model[] = [
   // --- OpenAI: longContext rates apply above 272K input tokens; cache write = 30-minute lifetime
@@ -407,10 +420,11 @@ export const MODELS: Model[] = [
     batchDiscount: 0.5,
   },
   {
-    id: "gpt-4.1", // shuts down 2027-01-14
+    id: "gpt-4.1",
     provider: "openai",
     tier: {},
     legacy: true,
+    retirement: GPT_4_SHUTDOWN,
     inputPrice: 2,
     outputPrice: 8,
     cacheReadPrice: 0.5,
@@ -419,10 +433,11 @@ export const MODELS: Model[] = [
     batchDiscount: 0.5,
   },
   {
-    id: "gpt-4.1-mini", // shuts down 2027-01-14
+    id: "gpt-4.1-mini",
     provider: "openai",
     tier: {},
     legacy: true,
+    retirement: GPT_4_SHUTDOWN,
     inputPrice: 0.4,
     outputPrice: 1.6,
     cacheReadPrice: 0.1,
@@ -431,10 +446,11 @@ export const MODELS: Model[] = [
     batchDiscount: 0.5,
   },
   {
-    id: "gpt-4o", // shuts down 2027-01-14
+    id: "gpt-4o",
     provider: "openai",
     tier: {},
     legacy: true,
+    retirement: GPT_4_SHUTDOWN,
     inputPrice: 2.5,
     outputPrice: 10,
     cacheReadPrice: 1.25,
@@ -443,10 +459,11 @@ export const MODELS: Model[] = [
     batchDiscount: 0.5,
   },
   {
-    id: "gpt-4o-mini", // shuts down 2027-01-14
+    id: "gpt-4o-mini",
     provider: "openai",
     tier: {},
     legacy: true,
+    retirement: GPT_4_SHUTDOWN,
     inputPrice: 0.15,
     outputPrice: 0.6,
     cacheReadPrice: 0.075,
@@ -558,10 +575,11 @@ export const MODELS: Model[] = [
     batchDiscount: 0.5,
   },
   {
-    id: "gemini-3.1-flash-lite", // shuts down 2027-05-07
+    id: "gemini-3.1-flash-lite",
     provider: "google",
     tier: {},
     legacy: true,
+    retirement: GEMINI_3_1_FLASH_LITE_SHUTDOWN,
     inputPrice: 0.25,
     outputPrice: 1.5,
     cacheReadPrice: 0.025,

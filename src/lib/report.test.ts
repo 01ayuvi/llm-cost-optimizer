@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MODELS } from "./engine/models";
 import type { WorkloadLine } from "./engine/types";
@@ -87,6 +88,46 @@ describe("buildReport", () => {
     expect(report.currentModelWarning).toMatch(/below our minimum.*Test a stronger model such as/);
     expect(buildReport([line()], MODELS).lines[0].currentModelWarning).toBeNull();
   });
+});
+
+describe("retiring models", () => {
+  it("lists each retiring model once, with its workloads", () => {
+    const lines = [line({ modelId: "gpt-4o" }), line(), line({ modelId: "gpt-4o" })];
+    const { retiring } = buildReport(lines, MODELS);
+    expect(retiring).toHaveLength(1);
+    expect(retiring[0]).toMatchObject({ name: "GPT-4o", date: "2027-01-14", workloads: [1, 3] });
+    expect(retiring[0].withoutSwitch).toEqual([]);
+    expect(buildReport([line()], MODELS).retiring).toEqual([]);
+  });
+
+  it("never says to keep a model that is being shut down", () => {
+    const frontier = line({ modelId: "gpt-4o-mini", qualityRequirement: "must_stay_frontier" });
+    const report = buildReport([frontier], MODELS);
+    expect(report.retiring[0].withoutSwitch).toEqual([1]);
+    expect(report.lines[0].reason).toContain("is being shut down");
+    expect(report.lines[0].reason).not.toContain("Keep");
+  });
+
+  it("has every date and link in PRICING_SOURCES.md, and never recommends those models", () => {
+    const doc = readFileSync("PRICING_SOURCES.md", "utf8").split("\n");
+    const retiring = MODELS.filter((m) => m.retirement);
+    expect(retiring).toHaveLength(5);
+    for (const { id, legacy, retirement } of retiring) {
+      const source = doc.find((l) => l.startsWith(`- Shutdown date (${id}):`));
+      expect(source, id).toContain(retirement!.date);
+      expect(source, id).toContain(retirement!.sourceUrl);
+      expect(legacy, id).toBe(true);
+    }
+  });
+});
+
+it("counts only switching and routing as savings the Meterline gateway can deliver", () => {
+  const { levers, gatewayMonthlySaving } = buildReport(
+    [line({ repeatedPrefixShare: 0.5, deferrableShare: 0.5 })],
+    MODELS,
+  );
+  expect(gatewayMonthlySaving).toBeCloseTo(levers.downgrade + levers.routing, 6);
+  expect(levers.caching + levers.batch).toBeGreaterThan(0);
 });
 
 describe("migrationPayback", () => {
