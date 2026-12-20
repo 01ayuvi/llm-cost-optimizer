@@ -133,3 +133,25 @@ the first download smaller.
 - Re-check Lighthouse on the live site.
 - Final check of all required files.
 - Submit.
+
+## Day 7 -- 2026-12-21
+**Hours worked:** 4
+**Shipped today:**
+- Recorded the demo video and linked it in the README.
+- Added four product screenshots to the README.
+- Added the PageSpeed Insights results (run on 20 Dec): 100 on all four scores on mobile.
+- Fixed the plain-English box: the example now looks like a hint, not real input, and a
+  "Try the example" button fills it in (2 new tests, 73 in total).
+- Final checks: every required file, tests, CI, the live site and no secrets in the repo.
+
+**Learned:** Testing the live site like a real user found a problem none of the 73 tests
+caught: the example text looked like real input, so I clicked submit on an empty box.
+Also, a demo needs a plan: matching voiceover lines to on-screen moments took several
+attempts.
+
+**Stuck on:** Syncing the voiceover with the recording. Several lines finished early and
+left long silences, so I added short extra lines, and the last frame went black
+before the voice ended, so I held the final frame.
+
+**Tomorrow:**
+- Submitted.
