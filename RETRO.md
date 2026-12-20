@@ -70,6 +70,8 @@ What I didn't hand over: the customer conversations (I ran them myself; quotes a
 copied word for word from the chats), my build log hours and "stuck on" entries, and
 the final call on trade-offs. I also didn't trust prices blindly. Prices had to come from
 official pages with a link, and Claude checked Anthropic's prices against the official page.
+The demo voiceover was generated with Clipchamp text-to-speech; I recorded the screen and wrote
+the script.
 
 AI was wrong several times. Claude Code's first commit for the test setup went in without
 Vitest installed; it caught and fixed that itself before pushing. My GTM draft quoted "prove it
@@ -78,13 +80,17 @@ up. Claude Code caught both by comparing it with CUSTOMER_CONVERSATIONS.md. A la
 draft promised a feature the app doesn't have, which we removed. And the one I'm proudest of:
 reviewing the live results page, I noticed a workload with 70% repeated input said "cache the 55%
 that repeats". The maths was right. The most likely cause was that the arrow key, pressed to
-scroll, was still moving a slider. The habit I built: never trust "done", check it on GitHub and
+scroll, was still moving a slider. Testing the live site, I also clicked "Fill in the form" on
+what looked like a filled-in plain-English box and got "Add a bit more detail". The box was
+empty: the example was placeholder text that looked like real input. We made the hint lighter
+and italic, started it with "For example:", and added a "Try the example" button that really
+fills the box. The habit I built: never trust "done", check it on GitHub and
 on the live site.
 
 ## 5. Self-rating
 
 - **Discipline: 7/10.** I lost the first two days, one to exams and one because I hadn't read the brief, but committed every day after and kept the build log honest, including the two days with zero hours.
-- **Code quality: 7/10.** 71 tests and green CI, with the cost engine kept separate from the UI and the AI, but much of the code was written with AI and I'm still learning parts of it.
+- **Code quality: 7/10.** 73 tests and green CI, with the cost engine kept separate from the UI and the AI, but much of the code was written with AI and I'm still learning parts of it.
 - **Design sense: 7/10.** The results page is clear and the site scored 98 for performance and 100 for accessibility on Lighthouse mobile on 19 December, but I relied on AI for the visual design.
 - **Problem-solving: 7/10.** I caught real issues by checking the live site, such as the 55% and 70% mismatch, though AI found several of the deepest bugs, including the model switch that raised the bill.
 - **Product thinking: 8/10.** The interviews changed the product: migration cost, honest "don't switch" verdicts and a numbers-only privacy promise all came from them.
