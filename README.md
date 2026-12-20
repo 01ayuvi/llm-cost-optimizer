@@ -159,3 +159,4 @@ npm run typecheck
 | [MODEL_TIERS.md](MODEL_TIERS.md): quality tiers, with evidence | [LANDING_COPY.md](LANDING_COPY.md): headline, offer and FAQ |
 | [PROMPTS.md](PROMPTS.md): the AI prompt and schema | [METRICS.md](METRICS.md): what we would measure |
 | [BUILD_LOG.md](BUILD_LOG.md): what was built each day | [RETRO.md](RETRO.md): what went well and what did not |
+| [DEVLOG.md](DEVLOG.md): engineering changes, bugs and fixes, with commits | |
