@@ -1,6 +1,6 @@
 # Tests
 
-71 automated tests in 8 files, written with [Vitest](https://vitest.dev). They need no API
+73 automated tests in 9 files, written with [Vitest](https://vitest.dev). They need no API
 keys and no internet: the AI, the database and the email service are replaced with fakes.
 
 ## How to run them
@@ -31,6 +31,7 @@ GitHub Actions runs lint, the type check and `npm test` on every push to `main`
 | `src/lib/workload-form.test.ts` | 4 | The manual form and its saved copy in the browser |
 | `src/lib/server/client-ip.test.ts` | 3 | Hashing visitor addresses for the rate limit |
 | `src/proxy.test.ts` | 4 | Links to missing reports get a real 404 page |
+| `src/components/intake-box.test.tsx` | 2 | The plain-English box shows its example as a hint, not as typed text |
 
 ## 1. Cost engine (18 tests)
 
@@ -227,7 +228,18 @@ Run: `npx vitest run src/proxy.test.ts`
 | `does not call a report missing when the database is down` | A short outage must not look like a deleted report |
 | `runs only for report pages` | The check does not slow down the rest of the site |
 
+## 12. Plain-English box (2 tests)
+
+Run: `npx vitest run src/components/intake-box.test.tsx`
+
+### `src/components/intake-box.test.tsx`
+
+| Test | What it covers |
+|---|---|
+| `starts empty, with the example marked as a hint` | The box is really empty, and the lighter hint starts with "For example:" |
+| `has a separate button that fills in the example without sending it` | "Try the example" fills the box but does not submit the form |
+
 ## What is not covered
 
-The React components, the database functions and the live services have no automated tests. We
+Apart from the plain-English box, the React components, the database functions and the live services have no automated tests. We
 checked them by hand, in a real browser and on the live site.

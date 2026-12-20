@@ -58,7 +58,7 @@ Never commit them. They are only read on the server.
 ### Run the tests
 
 ```bash
-npm test             # all 71 tests, no keys needed
+npm test             # all 73 tests, no keys needed
 npm run lint
 npm run typecheck
 ```

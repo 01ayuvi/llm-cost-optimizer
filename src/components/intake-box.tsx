@@ -12,7 +12,8 @@ import {
 import { formatCount } from "@/lib/format";
 import { isFormLine, type FormLine } from "@/lib/workload-form";
 
-const EXAMPLE =
+/** Shown as a hint in the empty box, and filled in by the "Try the example" button. */
+export const EXAMPLE =
   "We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets.";
 
 /** A little longer than the server's own time limits, so its message arrives first. */
@@ -40,6 +41,12 @@ export function IntakeBox({ onLines }: { onLines: (lines: FormLine[]) => void })
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<IntakeErrorCode | null>(null);
   const isTooLong = description.length > MAX_DESCRIPTION_LENGTH;
+
+  /** Puts the example in the box as real text, so the user can read, edit and send it. */
+  function fillExample() {
+    setDescription(EXAMPLE);
+    setError(null);
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -74,10 +81,10 @@ export function IntakeBox({ onLines }: { onLines: (lines: FormLine[]) => void })
         rows={4}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
-        placeholder={EXAMPLE}
+        placeholder={`For example: ${EXAMPLE}`}
         aria-describedby="description-help description-count"
         aria-invalid={isTooLong || undefined}
-        className={`mt-3 block w-full resize-y rounded-lg border bg-surface p-3 text-base leading-relaxed placeholder:text-muted ${isTooLong ? "border-danger" : "border-field"}`}
+        className={`mt-3 block w-full resize-y rounded-lg border bg-surface p-3 text-base leading-relaxed placeholder:italic placeholder:text-hint ${isTooLong ? "border-danger" : "border-field"}`}
       />
       <div className="mt-3 flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
         <p
@@ -86,14 +93,24 @@ export function IntakeBox({ onLines }: { onLines: (lines: FormLine[]) => void })
         >
           {formatCount(description.length)} / {formatCount(MAX_DESCRIPTION_LENGTH)} characters
         </p>
-        {/* aria-disabled, not disabled: a disabled button would drop keyboard focus. */}
-        <button
-          type="submit"
-          aria-disabled={isLoading}
-          className="h-12 cursor-pointer rounded-lg bg-deep px-7 font-semibold text-white hover:bg-brand aria-disabled:cursor-wait aria-disabled:opacity-75"
-        >
-          {isLoading ? "Reading your description…" : "Fill in the form"}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {/* aria-disabled, not disabled: a disabled button would drop keyboard focus. */}
+          <button
+            type="submit"
+            aria-disabled={isLoading}
+            className="h-12 cursor-pointer rounded-lg bg-deep px-7 font-semibold text-white hover:bg-brand aria-disabled:cursor-wait aria-disabled:opacity-75"
+          >
+            {isLoading ? "Reading your description…" : "Fill in the form"}
+          </button>
+          {/* type="button", so it only fills the box and never sends anything. */}
+          <button
+            type="button"
+            onClick={fillExample}
+            className="cursor-pointer py-2 text-sm font-medium text-brand underline underline-offset-2"
+          >
+            Try the example
+          </button>
+        </div>
       </div>
       {/* Always present, so screen readers announce a message when it appears. */}
       <div role="status">

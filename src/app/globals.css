@@ -10,6 +10,7 @@
   --color-muted: #4b5d56;
   --color-line: #d3ddd7;
   --color-field: #75877f; /* input borders: 3:1 contrast on white */
+  --color-hint: #6b7a74; /* placeholder text: lighter than muted, still 4.5:1 on white */
 
   --color-brand: #0b6e4f;
   --color-brand-soft: #e2f1ea;
