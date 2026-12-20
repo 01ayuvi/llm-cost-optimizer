@@ -7,15 +7,36 @@ spending about $2k–$20k a month on LLM APIs, and for non-technical owners who 
 
 **Live site:** https://llm-cost-optimizer-khaki.vercel.app
 
-**Demo video:** [LINK]
+**Demo video:** https://drive.google.com/file/d/1-QF0ieFOzhfGZroLT_XBU7s2o5DU_BIk/view?usp=sharing
+(Voiceover generated with Clipchamp text-to-speech; screen recording and script by me.)
+
+**Example public report:** https://llm-cost-optimizer-khaki.vercel.app/r/jQiVPJDxPOF9jQiZ
+
+**Performance:** PageSpeed Insights, mobile, on 20 Dec 2026: 100 Performance, 100 Accessibility,
+100 Best Practices, 100 SEO.
+[See the report](https://pagespeed.web.dev/analysis/https-llm-cost-optimizer-khaki-vercel-app/cms5rebkjqaff3nki1xbkh?form_factor=mobile)
 
 ## Screenshots
 
+**1. The form.** Describe the workload in plain English, and the AI fills in the form below for
+you to check. Fields it guessed are marked "inferred".
+
 ![The workload form with the plain-English box](docs/screenshots/1-form.png)
+
+**2. The results.** Annual savings, today's bill against the optimized one, and where each dollar
+of savings comes from.
 
 ![The results page with monthly spend and annual savings](docs/screenshots/2-results.png)
 
+**3. The shared report.** A public link that shows the models, volumes and savings, but never the
+email or company.
+
 ![A shared public report](docs/screenshots/3-shared-report.png)
+
+**4. The Meterline offer.** Shown with the results: Meterline's gateway does the switching, plus
+an extra 20% off for committed usage.
+
+![The Meterline offer and the save-report form](docs/screenshots/4-meterline.png)
 
 ## Quick start
 
@@ -118,6 +139,7 @@ npm run typecheck
   Resend's test sender, which only delivers to the address of the Resend account. For everyone
   else, the report and lead are still saved, and the page says the email failed and shows the
   link to copy. To fix it, verify a domain in Resend and set `RESEND_FROM`.
+- **Report emails from Resend's test domain may land in spam.**
 - **The plain-English box can be busy.** Gemini's free tier allows 15 requests a minute, shared by
   all visitors. Above that, the page says the AI is busy and the manual form still works.
 - **"Saved on" uses UTC.** A report saved before 5:30 AM in India shows the previous day.
