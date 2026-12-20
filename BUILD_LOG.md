@@ -123,8 +123,9 @@ were still uncommitted; I learned to check GitHub after every push instead of tr
 - Writing the unit economics showed my riskiest assumption is the customer's bill after
   optimisation, not the conversion rate.
 
-**Stuck on:** Lighthouse Performance dropped from 98 to 79 after adding lead capture and
-sharing; fixing it by lazy-loading what isn't needed on the first screen.
+**Stuck on:** Lighthouse Performance seemed to drop from 98 to 79. Testing old and new code side by
+side gave the same score, so most of the drop was my computer being busy. I still made
+the first download smaller.
 
 **Tomorrow:**
 - Add screenshots to the README.
